@@ -182,6 +182,16 @@ class Nodes extends Table with SyncColumns {
   /// A timer requirement: the minutes to track ("practice 30 min").
   IntColumn get timerMinutes => integer().nullable()();
 
+  /// The timer's and counter's labels (Markdown, one line); null shows
+  /// "Timer" / "Counter" (v0.24).
+  TextColumn get timerLabel => text().nullable()();
+  TextColumn get counterLabel => text().nullable()();
+
+  /// Log requirements (§6.7.1, v0.24), as JSON:
+  /// `[{"id": …, "kind": "text|number|duration", "label": "…"}]`. Each is
+  /// met once submitted (per occurrence); submissions are [LogEntries].
+  TextColumn get logDefs => text().nullable()();
+
   /// Progress set by hand (0–100), instead of counting done items (§6.16).
   IntColumn get progressOverride => integer().nullable()();
 
@@ -296,6 +306,10 @@ class NodeTags extends Table with SyncColumns {
   TextColumn get origin => text().map(
     const TolerantEnumConverter(LinkOrigin.values, LinkOrigin.attached),
   )();
+
+  /// Passed down (v0.26, §6.14): every item below has the tag too, shown
+  /// faded with where it comes from.
+  BoolColumn get passDown => boolean().withDefault(const Constant(false))();
 }
 
 enum AttachmentKind { image, text, pdf, other }
@@ -451,6 +465,21 @@ class CounterTicks extends Table with SyncColumns {
   TextColumn get nodeId => text()();
   TextColumn get occurrenceDate => text().nullable()();
   IntColumn get delta => integer()();
+}
+
+/// Shared (§6.7.1, v0.24): one submission to a task's log, stamped with
+/// when it was logged. A number log keeps [number], a duration log
+/// [minutes]; a text log's words are a note under the task ([noteId]).
+/// For a repeating task, [occurrenceDate] says which occurrence.
+@TableIndex(name: 'log_entries_node', columns: {#nodeId, #logId})
+class LogEntries extends Table with SyncColumns {
+  TextColumn get nodeId => text()();
+  TextColumn get logId => text()();
+  TextColumn get occurrenceDate => text().nullable()();
+  DateTimeColumn get loggedAt => dateTime()();
+  RealColumn get number => real().nullable()();
+  IntColumn get minutes => integer().nullable()();
+  TextColumn get noteId => text().nullable()();
 }
 
 /// Completions of repeating items and their descendants (§5.2, D11, D24).

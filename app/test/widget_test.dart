@@ -4,11 +4,13 @@ import 'package:elliotts_productivity_app/data/blob_store.dart';
 import 'package:elliotts_productivity_app/data/database.dart';
 import 'package:elliotts_productivity_app/domain/node_repository.dart';
 import 'package:elliotts_productivity_app/domain/repeat_rule.dart';
+import 'package:elliotts_productivity_app/domain/search.dart';
 import 'package:elliotts_productivity_app/platform/reminder_notifier.dart';
 import 'package:elliotts_productivity_app/platform/timer_platform.dart';
 import 'package:elliotts_productivity_app/providers.dart';
 import 'package:elliotts_productivity_app/sync/sync_service.dart';
 import 'package:elliotts_productivity_app/ui/done_button.dart' show StatusChip;
+import 'package:elliotts_productivity_app/domain/logs.dart';
 import 'package:elliotts_productivity_app/ui/app.dart';
 import 'package:elliotts_productivity_app/ui/calendar_page.dart';
 import 'package:elliotts_productivity_app/ui/today_page.dart';
@@ -235,9 +237,9 @@ void main() {
       seed: (env) async {
         id = await env.nodes.create(title: 'Write report');
         await env.nodes.create(title: 'Other');
+        await env.nodes.time.start(id);
       },
     );
-    await tester.runAsync(() => env.nodes.time.start(id));
     await settle(tester);
     await tester.tap(find.text('Other'));
     await settle(tester);
@@ -247,10 +249,7 @@ void main() {
     );
     expect(bars, findsOneWidget, reason: 'the page covers the home screen');
     expect(
-      find.descendant(
-        of: bars,
-        matching: find.textContaining('Write report'),
-      ),
+      find.descendant(of: bars, matching: find.textContaining('Write report')),
       findsOneWidget,
     );
     await stopApp(tester);
@@ -271,7 +270,10 @@ void main() {
         );
       },
     );
-    await tester.tap(inTree('Meal plan'));
+    // A loose note: on the Notes page.
+    await tester.tap(find.widgetWithText(ListTile, 'Notes'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(ListTile, 'Meal plan'));
     await settle(tester);
     await tester.tapOnText(find.textRange.ofSubstring('milk'));
     await settle(tester);
@@ -2650,7 +2652,8 @@ void main() {
     expect(saved!.bodyMd, 'Check [Packing ideas](epa://node/$packing)');
 
     // The link opens the note, which lists Plan under "Linked from".
-    await tester.tapOnText(find.textRange.ofSubstring('Packing ideas'));
+    // In the text (the Links panel beside it lists it too).
+    await tester.tapOnText(find.textRange.ofSubstring('Packing ideas').first);
     await settle(tester);
     expect(find.text('Sunscreen'), findsOneWidget);
     expect(find.text('Linked from 1:'), findsOneWidget);
@@ -2738,6 +2741,316 @@ void main() {
       await stopApp(tester);
     },
   );
+
+  Finder dialogField([String? label]) => label == null
+      ? find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        )
+      : find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(TextField, label),
+        );
+
+  Future<void> addCondition(WidgetTester tester, String kind) async {
+    await tester.tap(find.widgetWithText(TextButton, 'Completion condition'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(MenuItemButton, kind));
+    await settle(tester);
+  }
+
+  testWidgets('conditions: Finished with no text is a "Finished" line', (
+    tester,
+  ) async {
+    late String id;
+    await startApp(
+      tester,
+      size: wide,
+      seed: (env) async => id = await env.nodes.create(title: 'Mow lawn'),
+    );
+    await tester.tap(inTree('Mow lawn'));
+    await settle(tester);
+    await addCondition(tester, 'Finished');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(tester);
+    final kids = await tester.runAsync(() => env.nodes.children(id));
+    expect(kids!.single.title, 'Finished');
+    expect(find.text('Finished'), findsWidgets);
+    await stopApp(tester);
+  });
+
+  testWidgets('conditions: a number log, submitted, reviewed and corrected', (
+    tester,
+  ) async {
+    late String id;
+    await startApp(
+      tester,
+      size: const Size(1600, 1000),
+      seed: (env) async => id = await env.nodes.create(title: 'Weigh in'),
+    );
+    await tester.tap(inTree('Weigh in'));
+    await settle(tester);
+    await addCondition(tester, 'Log');
+    expect(find.text('New log'), findsOneWidget);
+    await tester.enterText(dialogField(), 'Weight (kg)');
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await settle(tester);
+    expect(find.text('Not logged yet'), findsOneWidget);
+    expect(find.text('Logs (0)'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Log'));
+    await settle(tester);
+    await tester.enterText(dialogField('Value'), 'abc');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log').last);
+    await settle(tester);
+    expect(find.text('Enter a number'), findsOneWidget);
+    await tester.enterText(dialogField('Value'), '72.5');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log').last);
+    await settle(tester);
+    expect(find.textContaining('Last: 72.5'), findsOneWidget);
+    expect(
+      (await tester.runAsync(() => env.nodes.get(id)))!.status,
+      NodeStatus.done,
+    );
+
+    // Logs in the notes panel: correct it, then delete it.
+    await tester.tap(find.text('Logs (1)'));
+    await settle(tester);
+    expect(find.text('Logs · Weigh in'), findsOneWidget);
+    expect(find.textContaining('1 entry · average 72.5'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ListTile, '72.5'));
+    await settle(tester);
+    await tester.enterText(dialogField('Value'), '73');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(tester);
+    expect(find.widgetWithText(ListTile, '73'), findsOneWidget);
+    await tester.tap(find.byTooltip('Delete entry'));
+    await settle(tester);
+    expect(find.text('Nothing logged yet.'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await settle(tester);
+    expect(
+      (await tester.runAsync(() => env.nodes.get(id)))!.status,
+      NodeStatus.open,
+    );
+    await stopApp(tester);
+  });
+
+  testWidgets('conditions: a text log writes a note named for the day', (
+    tester,
+  ) async {
+    late String id, log;
+    await startApp(
+      tester,
+      size: const Size(1600, 1000),
+      seed: (env) async {
+        id = await env.nodes.create(title: 'Journal');
+        log = await env.nodes.completion.addLog(id, LogKind.text, 'Entry');
+      },
+    );
+    expect(log, isNotEmpty);
+    await tester.tap(inTree('Journal'));
+    await settle(tester);
+    expect(find.text('Logs (0)'), findsNothing, reason: 'text logs are notes');
+    await tester.tap(find.text('Write'));
+    await settle(tester);
+    final entry = (await tester.runAsync(
+      () => env.nodes.completion.logEntries(id),
+    ))!.single;
+    final note = (await tester.runAsync(() => env.nodes.get(entry.noteId!)))!;
+    expect((note.type, note.parentId), (NodeType.note, id));
+    expect(note.title, startsWith('Journal: '));
+    expect(titleField(note.title), findsOneWidget, reason: 'opened to write');
+    await stopApp(tester);
+  });
+
+  testWidgets('conditions: the timer label is editable Markdown', (
+    tester,
+  ) async {
+    late String id;
+    await startApp(
+      tester,
+      size: wide,
+      seed: (env) async {
+        id = await env.nodes.create(title: 'Piano');
+        await env.nodes.completion.setTimer(id, 30);
+      },
+    );
+    await tester.tap(inTree('Piano'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('More').first);
+    await settle(tester);
+    await tester.tap(find.text('Edit label'));
+    await settle(tester);
+    await tester.enterText(dialogField(), '[Scales](https://example.com)');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await settle(tester);
+    expect(
+      (await tester.runAsync(() => env.nodes.get(id)))!.timerLabel,
+      '[Scales](https://example.com)',
+    );
+    expect(find.text('Scales', findRichText: true), findsOneWidget);
+    await stopApp(tester);
+  });
+
+  testWidgets('phone: timer, counter and log rows fit beside their labels', (
+    tester,
+  ) async {
+    await startApp(
+      tester,
+      size: phone,
+      seed: (env) async {
+        final id = await env.nodes.create(title: 'Training');
+        final c = env.nodes.completion;
+        await c.setTimer(id, 45);
+        await c.setTimerLabel(id, 'Intervals on the [track](https://x.org)');
+        await c.setCounter(id, 3);
+        await c.addLog(id, LogKind.number, 'Resting heart rate (bpm)');
+        final t = await c.addLog(id, LogKind.duration, 'Cool-down');
+        await c.submitLog(id, t, minutes: 75);
+        await c.addLog(id, LogKind.text, '');
+      },
+    );
+    await tester.tap(find.text('Training'));
+    await settle(tester);
+    expect(find.textContaining('Last: 1h 15m'), findsOneWidget);
+    expect(find.text('Write'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await stopApp(tester);
+  });
+
+  testWidgets('timer condition: the bar shows its label and the run', (
+    tester,
+  ) async {
+    await startApp(
+      tester,
+      size: wide,
+      seed: (env) async {
+        final id = await env.nodes.create(title: 'Piano');
+        await env.nodes.completion.setTimer(id, 30);
+        await env.nodes.completion.setTimerLabel(id, '**Scales**');
+        // Earlier time on the task doesn't count toward this run.
+        final t = DateTime.now().subtract(const Duration(hours: 3));
+        await env.nodes.time.addManual(
+          id,
+          start: t,
+          end: t.add(const Duration(minutes: 20)),
+        );
+        await env.nodes.time.start(
+          id,
+          now: DateTime.now().subtract(const Duration(minutes: 5)),
+        );
+      },
+    );
+    await tester.tap(inTree('Piano'));
+    await settle(tester);
+    expect(find.textContaining('Piano · Scales · 05:0'), findsOneWidget);
+    expect(find.textContaining('/ 30:00'), findsOneWidget);
+    expect(find.textContaining('05:0'), findsNWidgets(2), reason: 'row too');
+    expect(find.textContaining('of 30:00'), findsOneWidget);
+    await stopApp(tester);
+  });
+
+  testWidgets('timer condition: reaching the target stops it and finishes', (
+    tester,
+  ) async {
+    late String id;
+    await startApp(
+      tester,
+      size: wide,
+      seed: (env) async {
+        id = await env.nodes.create(title: 'Piano');
+        await env.nodes.completion.setTimer(id, 30);
+        await env.nodes.time.start(
+          id,
+          now: DateTime.now().subtract(const Duration(minutes: 31)),
+        );
+      },
+    );
+    await tester.tap(inTree('Piano'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+    }
+    await settle(tester);
+    expect(await tester.runAsync(() => env.nodes.time.running()), isNull);
+    expect(
+      (await tester.runAsync(() => env.nodes.get(id)))!.status,
+      NodeStatus.done,
+    );
+    expect(find.text('Done · 30m'), findsOneWidget);
+    await stopApp(tester);
+  });
+
+  testWidgets('text log: the last entry can be edited; an empty one goes', (
+    tester,
+  ) async {
+    late String id, kept;
+    await startApp(
+      tester,
+      size: phone,
+      seed: (env) async {
+        id = await env.nodes.create(title: 'Journal');
+        final c = env.nodes.completion;
+        final log = await c.addLog(id, LogKind.text, 'Entry');
+        kept = await c.writeTextLog(id, log, title: 'Journal: Monday');
+        await env.nodes.setBody(kept, 'Good day.');
+      },
+    );
+    await tester.tap(find.text('Journal'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Edit the last entry'));
+    await settle(tester);
+    expect(titleField('Journal: Monday'), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+
+    // Write, then leave without writing: no entry, no note left over.
+    await tester.tap(find.text('Write'));
+    await settle(tester);
+    await tester.pageBack();
+    await settle(tester);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await settle(tester);
+    final entries = await tester.runAsync(
+      () => env.nodes.completion.logEntries(id),
+    );
+    expect(entries!.single.noteId, kept);
+    await stopApp(tester);
+  });
+
+  testWidgets('today: a task with a log to submit has a Log button', (
+    tester,
+  ) async {
+    late String id;
+    await startApp(
+      tester,
+      size: phone,
+      seed: (env) async {
+        id = await env.nodes.create(title: 'Run');
+        await env.nodes.completion.addLog(id, LogKind.duration, 'Time');
+        await env.nodes.today.add(id);
+      },
+    );
+    await tester.tap(find.text('Today').first);
+    await settle(tester);
+    expect(find.textContaining('Logged 0/1'), findsOneWidget);
+    await tester.tap(find.byTooltip('Log Time'));
+    await settle(tester);
+    await tester.enterText(dialogField('How long'), '1h 10m');
+    await tester.tap(find.widgetWithText(FilledButton, 'Log'));
+    await settle(tester);
+    final e = (await tester.runAsync(
+      () => env.nodes.completion.logEntries(id),
+    ))!.single;
+    expect(e.minutes, 70);
+    expect(find.byTooltip('Log Time'), findsNothing, reason: 'done for today');
+    await stopApp(tester);
+  });
 
   testWidgets('items: the button by the field makes a task and opens it', (
     tester,
@@ -2998,6 +3311,212 @@ void main() {
     expect(onToday('0/20'), findsOneWidget);
     expect(onToday('0/30 min'), findsOneWidget);
     expect(onToday('Define it'), findsOneWidget);
+    await stopApp(tester);
+  });
+
+  // ----------------------------------------------------------- notes page
+
+  testWidgets('notes tab (phone): recent notes, loose filter, new note', (
+    tester,
+  ) async {
+    await startApp(
+      tester,
+      size: phone,
+      treeTab: false,
+      seed: (env) async {
+        final trip = await env.nodes.create(title: 'Trip');
+        await env.nodes.create(
+          title: 'Packing',
+          type: NodeType.note,
+          parentId: trip,
+          bodyMd: 'Socks and **sunscreen**',
+        );
+        await env.nodes.create(title: 'Shower thought', type: NodeType.note);
+        final day = await env.nodes.create(title: 'Day one', parentId: trip);
+        await env.nodes.create(
+          title: 'Ferry times',
+          type: NodeType.note,
+          parentId: day,
+        );
+      },
+    );
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Notes'));
+    await settle(tester);
+    expect(find.text('Recent · 3'), findsOneWidget);
+    expect(find.text('Trip › Day one'), findsOneWidget, reason: 'its path');
+    expect(find.text('Packing'), findsOneWidget);
+    expect(find.text('Socks and sunscreen'), findsOneWidget);
+    expect(find.text('Trip'), findsOneWidget, reason: 'its task');
+    expect(find.text('Loose note'), findsOneWidget);
+
+    await tester.tap(find.text('Loose notes only'));
+    await settle(tester);
+    expect(find.text('Packing'), findsNothing);
+    expect(find.text('Shower thought'), findsOneWidget);
+    await tester.tap(find.text('Loose notes only'));
+    await settle(tester);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search notes  (#tag, words)'),
+      'sunscreen',
+    );
+    await settle(tester);
+    expect(find.text('Packing'), findsOneWidget);
+    expect(find.text('Shower thought'), findsNothing);
+
+    // New note: a loose note, opened to write.
+    await tester.tap(find.widgetWithText(FilledButton, 'New note'));
+    await settle(tester);
+    await tester.enterText(titleField('Title'), 'Groceries');
+    await settle(tester);
+    await tester.pageBack();
+    await settle(tester);
+    final made = await tester.runAsync(
+      () async =>
+          (await env.nodes.search.notes(SearchQuery.parse('Groceries')))
+              .single
+              .node,
+    );
+    expect(made!.parentId, isNull);
+    await stopApp(tester);
+  });
+
+  testWidgets('notes page (wide): loose notes leave the tree; links panel', (
+    tester,
+  ) async {
+    await startApp(
+      tester,
+      size: const Size(1600, 1000),
+      seed: (env) async {
+        final budget = await env.nodes.create(title: 'Budget');
+        final prices = await env.nodes.create(
+          title: 'Prices',
+          type: NodeType.note,
+          parentId: budget,
+        );
+        await env.nodes.create(
+          title: 'Loose plan',
+          type: NodeType.note,
+          bodyMd:
+              'See [prices](epa://node/$prices) for [budget](epa://node/$budget).',
+        );
+      },
+    );
+    expect(inTree('Loose plan'), findsNothing);
+    await tester.tap(find.widgetWithText(ListTile, 'Notes'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(ListTile, 'Loose plan'));
+    await settle(tester);
+    // Beside the note: what it links to, notes first, then items.
+    expect(find.text('Links (2)'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Prices'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Budget'), findsWidgets);
+    await tester.tap(find.byTooltip('Hide links'));
+    await settle(tester);
+    expect(find.text('Links (2)'), findsNothing);
+    await tester.tap(find.byTooltip('Show links'));
+    await settle(tester);
+    expect(find.text('Links (2)'), findsOneWidget);
+    // A loose note goes back to the Notes page.
+    await tester.tap(find.text('Back to Notes'));
+    await settle(tester);
+    expect(find.text('Recent · 2'), findsOneWidget);
+    await stopApp(tester);
+  });
+
+  testWidgets('note links: the picker makes a new note beside this one', (
+    tester,
+  ) async {
+    late String trip, plan;
+    await startApp(
+      tester,
+      size: const Size(1600, 1000),
+      seed: (env) async {
+        trip = await env.nodes.create(title: 'Trip');
+        plan = await env.nodes.create(
+          title: 'Plan',
+          type: NodeType.note,
+          parentId: trip,
+        );
+      },
+    );
+    await tester.tap(inTree('Trip'));
+    await settle(tester);
+    await tester.tap(find.text('Notes & files (1)'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(Card, 'Plan'));
+    await settle(tester);
+    final editor = find.widgetWithText(TextField, 'Write your note (Markdown)');
+    await tester.enterText(editor, 'Next: [');
+    await settle(tester);
+    await tester.enterText(editor, 'Next: [[');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search titles and text'),
+      'Hotels',
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    await tester.tap(find.text('New note “Hotels”'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    final text = tester.widget<TextField>(editor).controller!.text;
+    expect(text, startsWith('Next: [Hotels](epa://node/'));
+    final notes = await tester.runAsync(() => env.nodes.notes(trip));
+    expect(notes!.map((n) => n.title), containsAll(['Plan', 'Hotels']));
+    expect(text, contains(notes.singleWhere((n) => n.title == 'Hotels').id));
+    expect(find.text('Plan'), findsWidgets, reason: 'still in Plan ($plan)');
+    await stopApp(tester);
+  });
+
+  // ------------------------------------------------------ tags passed down
+
+  testWidgets('tags: right-click passes a tag down; sub-items show it faded', (
+    tester,
+  ) async {
+    late String paint;
+    await startApp(
+      tester,
+      size: wide,
+      seed: (env) async {
+        paint = await env.nodes.create(title: 'Paint');
+        await env.nodes.create(title: 'Walls', parentId: paint);
+        await env.nodes.tags.add(paint, 'diy');
+      },
+    );
+    await tester.tap(inTree('Paint'));
+    await settle(tester);
+    final chip = find.widgetWithText(InputChip, '#diy');
+    await tester.tap(chip, buttons: kSecondaryButton);
+    await settle(tester);
+    await tester.tap(find.byType(CheckedPopupMenuItem<String>));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    expect(
+      find.descendant(of: chip, matching: find.byIcon(Icons.south)),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Walls').last);
+    await settle(tester);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    expect(find.text('#diy · from Paint'), findsOneWidget);
+    // Tapping it opens where it comes from.
+    await tester.tap(find.text('#diy · from Paint'));
+    await settle(tester);
+    expect(titleField('Paint'), findsOneWidget);
     await stopApp(tester);
   });
 }

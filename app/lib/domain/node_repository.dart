@@ -317,13 +317,13 @@ class NodeRepository {
   /// Live items under [parentId] (null = top level), in sibling order.
   ///
   /// Notes under an item are not items: they are listed by [notes] instead.
-  /// At the top level there is no notes column, so top-level notes are
-  /// included here rather than vanishing.
+  /// Top-level notes are loose notes (§6.3.1): they live on the Notes page,
+  /// not in the tree.
   Future<List<Node>> children(String? parentId) =>
-      _childrenQuery(parentId, notes: parentId == null ? null : false).get();
+      _childrenQuery(parentId, notes: false).get();
 
   Stream<List<Node>> watchChildren(String? parentId) =>
-      _childrenQuery(parentId, notes: parentId == null ? null : false).watch();
+      _childrenQuery(parentId, notes: false).watch();
 
   /// Live notes under [parentId], in sibling order.
   Future<List<Node>> notes(String parentId) =>
@@ -384,7 +384,7 @@ class NodeRepository {
       SELECT n.*, $counts, NULL AS placement_id,
         n.sort_key AS display_key, n.id AS entry_key
       FROM nodes n
-      WHERE ${top ? 'n.parent_id IS NULL' : "n.parent_id = ?1 AND n.type <> '$note'"}
+      WHERE ${top ? 'n.parent_id IS NULL' : 'n.parent_id = ?1'} AND n.type <> '$note'
         AND n.deleted = 0 AND n.lifecycle = '$live'
       UNION ALL
       SELECT n.*, $counts, p.id AS placement_id,
@@ -500,8 +500,15 @@ class NodeRepository {
   Future<void> rename(String id, String title) =>
       update(id, NodesCompanion(title: Value(title)));
 
-  Future<void> setBody(String id, String bodyMd) =>
-      update(id, NodesCompanion(bodyMd: Value(bodyMd)));
+  Future<void> setBody(String id, String bodyMd) async {
+    await update(id, NodesCompanion(bodyMd: Value(bodyMd)));
+    // A text log's note (§6.7.1): its words decide whether the log counts.
+    final n = await get(id);
+    if (n != null && n.type == NodeType.note && n.parentId != null) {
+      final parent = await get(n.parentId!);
+      if (parent?.logDefs != null) await completion.evaluate(parent!.id);
+    }
+  }
 
   Future<void> setType(String id, NodeType type) =>
       update(id, NodesCompanion(type: Value(type)));
@@ -640,6 +647,30 @@ class NodeRepository {
       });
 
   /// Live items and notes whose text links to [nodeId] ("Linked from").
+  /// The live items and notes [nodeId]'s text links to (§6.3.1, the
+  /// note's Links panel).
+  Stream<List<Node>> watchLinksFrom(String nodeId) {
+    final q =
+        _db.select(_db.nodes).join([
+            innerJoin(_db.links, _db.links.targetId.equalsExp(_db.nodes.id)),
+          ])
+          ..where(
+            _db.links.targetKind.equals(LinkKind.node.name) &
+                _db.links.fromNodeId.equals(nodeId) &
+                _db.links.deleted.equals(false) &
+                _db.nodes.deleted.equals(false) &
+                _db.nodes.lifecycle.equals(Lifecycle.live.name),
+          )
+          ..orderBy([OrderingTerm(expression: _db.nodes.title)]);
+    return q.watch().map((rows) {
+      final seen = <String>{};
+      return [
+        for (final r in rows)
+          if (seen.add(r.readTable(_db.nodes).id)) r.readTable(_db.nodes),
+      ];
+    });
+  }
+
   Stream<List<Node>> watchLinkedFrom(String nodeId) {
     final q =
         _db.select(_db.nodes).join([
@@ -662,7 +693,6 @@ class NodeRepository {
     });
   }
 
-  /// Live items and notes, most recently changed first (for pickers).
   /// What to open for [id]: a checkbox line isn't a page of its own
   /// (§6.7.1), so its task; anything else, itself.
   Future<String> taskOf(String id) async {
@@ -674,6 +704,7 @@ class NodeRepository {
         : id;
   }
 
+  /// Live items and notes, most recently changed first (for pickers).
   Future<List<Node>> recent({int limit = 20}) =>
       (_db.select(_db.nodes)
             ..where(
@@ -848,7 +879,8 @@ class NodeRepository {
         n.estimateMinutes != null ||
         n.completion != null ||
         n.counterTarget != null ||
-        n.timerMinutes != null) {
+        n.timerMinutes != null ||
+        n.logDefs != null) {
       return false;
     }
     final row = await _db

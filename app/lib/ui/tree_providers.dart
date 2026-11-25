@@ -182,6 +182,7 @@ class TreeZoom extends Notifier<String?> {
 enum SidePage {
   todayPage,
   calendarPage,
+  notesPage,
   reviewPage,
   valuesPage,
   tagsPage,

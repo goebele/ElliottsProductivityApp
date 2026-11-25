@@ -3,13 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/database.dart';
 import '../domain/completion.dart';
+import '../domain/logs.dart';
+import '../domain/review.dart' show formatMinutes;
 import '../l10n/app_localizations.dart';
 import '../providers.dart';
+import 'logs_ui.dart';
+import 'markdown.dart';
 import 'prompt_dialog.dart';
 import 'timer.dart';
+import 'tree_pane.dart';
 
-/// Requirements in a task's Items (DESIGN.md §6.7.1): its counter and timer
-/// rows, and "+ Requirement". Its checkboxes are its items.
+/// Requirements in a task's Items (DESIGN.md §6.7.1): its timer, counter
+/// and log rows, and "+ Completion condition". Its checkboxes are its items.
 
 final requirementsProvider = StreamProvider.family<RequirementsState, String>((
   ref,
@@ -24,6 +29,7 @@ final requirementsProvider = StreamProvider.family<RequirementsState, String>((
           db.nodes,
           db.occurrenceCompletions,
           db.counterTicks,
+          db.logEntries,
           db.timeEntries,
         },
       )
@@ -34,7 +40,8 @@ final requirementsProvider = StreamProvider.family<RequirementsState, String>((
 Future<CompletionService> _svc(WidgetRef ref) async =>
     (await ref.read(nodeRepositoryProvider.future)).completion;
 
-/// "+ Requirement": a checkbox, a counter or a timer.
+/// "+ Completion condition": Finished (a checkbox), a counter, a timer or
+/// a log.
 class AddRequirementButton extends ConsumerWidget {
   const AddRequirementButton({super.key, required this.node});
 
@@ -51,9 +58,13 @@ class AddRequirementButton extends ConsumerWidget {
             final title = await promptText(
               context,
               title: l10n.requirementCheckboxAsk,
+              hint: l10n.requirementCheckbox,
             );
-            if (title == null || title.isEmpty) return;
-            await (await _svc(ref)).addCheckbox(node.id, title);
+            if (title == null) return;
+            await (await _svc(ref)).addCheckbox(
+              node.id,
+              title.isEmpty ? l10n.requirementCheckbox : title,
+            );
           },
           child: Text(l10n.requirementCheckbox),
         ),
@@ -86,6 +97,12 @@ class AddRequirementButton extends ConsumerWidget {
                 },
           child: Text(l10n.completionTimer),
         ),
+        // Any number of logs: one per thing to record.
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.post_add),
+          onPressed: () => addLogDialog(context, ref, node),
+          child: Text(l10n.completionLog),
+        ),
       ],
       builder: (context, controller, _) => TextButton.icon(
         icon: const Icon(Icons.add_task),
@@ -97,11 +114,28 @@ class AddRequirementButton extends ConsumerWidget {
   }
 }
 
-/// The counter and timer rows above a task's checkboxes.
+/// A requirement's label: Markdown on one line (links open), in the row's
+/// title style.
+class RequirementLabel extends StatelessWidget {
+  const RequirementLabel(this.markdown, {super.key, this.onOpenNode});
+
+  final String markdown;
+  final OpenNode? onOpenNode;
+
+  @override
+  Widget build(BuildContext context) => MarkdownView(
+    markdown,
+    onOpenNode: onOpenNode,
+    textStyle: Theme.of(context).textTheme.titleSmall,
+  );
+}
+
+/// The timer, counter and log rows above a task's checkboxes.
 class RequirementRows extends ConsumerWidget {
-  const RequirementRows({super.key, required this.node});
+  const RequirementRows({super.key, required this.node, required this.onOpen});
 
   final Node node;
+  final OpenNode onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -109,21 +143,36 @@ class RequirementRows extends ConsumerWidget {
     final theme = Theme.of(context);
     final s = ref.watch(requirementsProvider(node.id)).value;
 
+    Future<void> editLabel(
+      String current,
+      Future<void> Function(String) save,
+    ) async {
+      final text = await promptText(
+        context,
+        title: l10n.labelEdit,
+        initial: current,
+        hint: l10n.labelMarkdownHelp,
+      );
+      if (text != null) await save(text);
+    }
+
     Widget row({
       required IconData icon,
       required String label,
-      required Tally? tally,
+      required bool met,
+      double? progress,
       required String text,
       required List<Widget> actions,
-      required VoidCallback onEdit,
+      VoidCallback? onEdit,
+      required VoidCallback onEditLabel,
       required VoidCallback onRemove,
+      Widget? textWidget,
+      Widget? bottom,
     }) {
-      final t = tally;
-      final met = t != null && t.value >= t.target;
       return Card(
         margin: const EdgeInsets.only(bottom: 6),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
+          padding: const EdgeInsets.fromLTRB(12, 4, 0, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -135,7 +184,13 @@ class RequirementRows extends ConsumerWidget {
                     color: met ? theme.colorScheme.primary : null,
                   ),
                   const SizedBox(width: 10),
-                  Text(label, style: theme.textTheme.titleSmall),
+                  // Long labels wrap; links in them open.
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 280),
+                      child: RequirementLabel(label, onOpenNode: onOpen),
+                    ),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: InkWell(
@@ -143,32 +198,55 @@ class RequirementRows extends ConsumerWidget {
                       onTap: onEdit,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(text, style: theme.textTheme.bodyLarge),
+                        child:
+                            textWidget ??
+                            Text(text, style: theme.textTheme.bodyLarge),
                       ),
                     ),
                   ),
                   ...actions,
-                  IconButton(
-                    tooltip: l10n.requirementRemove,
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: onRemove,
+                  PopupMenuButton<VoidCallback>(
+                    tooltip: l10n.requirementMenu,
+                    icon: const Icon(Icons.more_vert, size: 20),
+                    onSelected: (f) => f(),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: onEditLabel,
+                        child: Text(l10n.labelEdit),
+                      ),
+                      PopupMenuItem(
+                        value: onRemove,
+                        child: Text(l10n.requirementRemove),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: t == null || t.target == 0
-                      ? 0
-                      : (t.value / t.target).clamp(0, 1),
-                  minHeight: 6,
+              if (bottom != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: bottom,
+                )
+              else if (progress != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: progress.clamp(0, 1),
+                      minHeight: 6,
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
       );
     }
+
+    double frac(Tally? t) =>
+        t == null || t.target == 0 ? 0 : t.value / t.target;
+    bool reached(Tally? t) => t != null && t.value >= t.target;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -176,9 +254,38 @@ class RequirementRows extends ConsumerWidget {
         if (node.timerMinutes case final minutes?)
           row(
             icon: Icons.timer_outlined,
-            label: l10n.completionTimer,
-            tally: s?.timer,
-            text: l10n.completionTimerState(s?.timer?.value ?? 0, minutes),
+            label: node.timerLabel ?? l10n.completionTimer,
+            met: reached(s?.timer),
+            text: '',
+            // The current run against the target (not all time tracked);
+            // once a run has reached it, done for this occurrence.
+            textWidget: reached(s?.timer)
+                ? Text(
+                    l10n.timerConditionDone(formatMinutes(minutes)),
+                    style: theme.textTheme.bodyLarge,
+                  )
+                : TimerRunBuilder(
+                    nodeId: node.id,
+                    builder: (context, seconds) => Text(
+                      l10n.timerConditionRun(
+                        formatClock(Duration(seconds: seconds)),
+                        formatClock(Duration(minutes: minutes)),
+                      ),
+                      style: theme.textTheme.bodyLarge,
+                    ),
+                  ),
+            bottom: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: reached(s?.timer)
+                  ? const LinearProgressIndicator(value: 1, minHeight: 6)
+                  : TimerRunBuilder(
+                      nodeId: node.id,
+                      builder: (context, seconds) => LinearProgressIndicator(
+                        value: (seconds / (minutes * 60)).clamp(0, 1),
+                        minHeight: 6,
+                      ),
+                    ),
+            ),
             actions: [TimerButton(node: node)],
             onEdit: () async {
               final n = await promptNumber(
@@ -189,13 +296,18 @@ class RequirementRows extends ConsumerWidget {
               );
               if (n != null) await (await _svc(ref)).setTimer(node.id, n);
             },
+            onEditLabel: () => editLabel(
+              node.timerLabel ?? '',
+              (t) async => (await _svc(ref)).setTimerLabel(node.id, t),
+            ),
             onRemove: () async => (await _svc(ref)).setTimer(node.id, null),
           ),
         if (node.counterTarget case final target?)
           row(
             icon: Icons.exposure_plus_1,
-            label: l10n.completionCounter,
-            tally: s?.counter,
+            label: node.counterLabel ?? l10n.completionCounter,
+            met: reached(s?.counter),
+            progress: frac(s?.counter),
             text: l10n.completionCounterState(s?.counter?.value ?? 0, target),
             actions: [
               IconButton(
@@ -219,8 +331,58 @@ class RequirementRows extends ConsumerWidget {
               );
               if (n != null) await (await _svc(ref)).setCounter(node.id, n);
             },
+            onEditLabel: () => editLabel(
+              node.counterLabel ?? '',
+              (t) async => (await _svc(ref)).setCounterLabel(node.id, t),
+            ),
             onRemove: () async => (await _svc(ref)).setCounter(node.id, null),
           ),
+        for (final def in logDefsOf(node))
+          () {
+            final status = s?.logs
+                ?.where((l) => l.def.id == def.id)
+                .firstOrNull;
+            final last = status?.last;
+            return row(
+              icon: logIcon(def.kind),
+              label: logLabelOf(l10n, def),
+              met: status?.met ?? false,
+              text: last == null
+                  ? l10n.logNever
+                  : def.kind == LogKind.text
+                  ? l10n.logLastNote(logWhenText(context, last.loggedAt))
+                  : l10n.logLast(
+                      logValueText(l10n, last),
+                      logWhenText(context, last.loggedAt),
+                    ),
+              actions: [
+                // A text log: open the newest note again to change it.
+                if (def.kind == LogKind.text && last?.noteId != null)
+                  IconButton(
+                    tooltip: l10n.logEditLast,
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => onOpen(last!.noteId!),
+                  ),
+                FilledButton.tonalIcon(
+                  icon: Icon(
+                    def.kind == LogKind.text ? Icons.edit_note : Icons.add,
+                    size: 18,
+                  ),
+                  label: Text(
+                    def.kind == LogKind.text ? l10n.logWrite : l10n.logSubmit,
+                  ),
+                  onPressed: () =>
+                      submitLog(context, ref, node, def, onOpen: onOpen),
+                ),
+              ],
+              onEditLabel: () => editLabel(
+                def.label,
+                (t) async => (await _svc(ref)).setLogLabel(node.id, def.id, t),
+              ),
+              onRemove: () async =>
+                  (await _svc(ref)).removeLog(node.id, def.id),
+            );
+          }(),
       ],
     );
   }

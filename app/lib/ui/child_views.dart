@@ -226,7 +226,8 @@ class _ChildrenSectionState extends ConsumerState<ChildrenSection> {
         ),
         const SizedBox(height: 8),
         if (exclusive != null) _ExclusiveCard(status: exclusive),
-        if (requirements) RequirementRows(node: widget.parent),
+        if (requirements)
+          RequirementRows(node: widget.parent, onOpen: widget.onOpen),
         ReorderableListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),

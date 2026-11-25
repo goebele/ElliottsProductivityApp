@@ -1707,13 +1707,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get requirementAdd => 'Completion condition';
 
   @override
-  String get requirementCheckbox => 'Checkbox';
+  String get requirementCheckbox => 'Finished';
 
   @override
   String get requirementCheckboxAsk => 'Checkbox';
 
   @override
-  String get requirementRemove => 'Remove requirement';
+  String get requirementRemove => 'Remove';
 
   @override
   String get addTaskAndOpen => 'New task under this, and open it';
@@ -2025,4 +2025,247 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mdStrike => 'Strikethrough';
+
+  @override
+  String get requirementMenu => 'More';
+
+  @override
+  String get completionLog => 'Log';
+
+  @override
+  String get labelEdit => 'Edit label';
+
+  @override
+  String get labelMarkdownHelp => 'Markdown works, e.g. [link](https://…)';
+
+  @override
+  String get logNewTitle => 'New log';
+
+  @override
+  String get logKindText => 'Text';
+
+  @override
+  String get logKindNumber => 'Number';
+
+  @override
+  String get logKindDuration => 'Time';
+
+  @override
+  String get logKindTextHelp =>
+      'Each entry is a new note under the task, named with the task and date.';
+
+  @override
+  String get logKindNumberHelp =>
+      'A number each time, e.g. a weight or a distance.';
+
+  @override
+  String get logKindDurationHelp => 'How long, e.g. 25 min or 1h 10m.';
+
+  @override
+  String get logLabel => 'Label';
+
+  @override
+  String get logLabelHintText => 'e.g. Journal';
+
+  @override
+  String get logLabelHintNumber => 'e.g. Weight (kg)';
+
+  @override
+  String get logLabelHintDuration => 'e.g. Practice';
+
+  @override
+  String get logAdd => 'Add';
+
+  @override
+  String get logSubmit => 'Log';
+
+  @override
+  String get logWrite => 'Write';
+
+  @override
+  String get logValue => 'Value';
+
+  @override
+  String get logDurationField => 'How long';
+
+  @override
+  String get logDurationHint => '25, 1:10 or 1h 10m';
+
+  @override
+  String get logBadNumber => 'Enter a number';
+
+  @override
+  String get logBadDuration => 'Enter a time, e.g. 25, 1:10 or 1h 10m';
+
+  @override
+  String get logWhen => 'Logged at';
+
+  @override
+  String get logNever => 'Not logged yet';
+
+  @override
+  String get logNoteEntry => 'Note';
+
+  @override
+  String logLast(String value, String when) {
+    return 'Last: $value · $when';
+  }
+
+  @override
+  String logLastNote(String when) {
+    return 'Last note: $when';
+  }
+
+  @override
+  String logNoteTitle(String task, String date) {
+    return '$task: $date';
+  }
+
+  @override
+  String logsButton(int count) {
+    return 'Logs ($count)';
+  }
+
+  @override
+  String logsTitle(String task) {
+    return 'Logs · $task';
+  }
+
+  @override
+  String get logsEmpty => 'Nothing logged yet.';
+
+  @override
+  String get logEntryDelete => 'Delete entry';
+
+  @override
+  String get logRemoved => 'Removed log';
+
+  @override
+  String logSummaryNumber(int count, String avg, String min, String max) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0 · average $avg · min $min · max $max';
+  }
+
+  @override
+  String logSummaryDuration(int count, String total, String avg) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0 · total $total · average $avg';
+  }
+
+  @override
+  String conditionLogProgress(int done, int total) {
+    return 'Logged $done/$total';
+  }
+
+  @override
+  String todayLog(String label) {
+    return 'Log $label';
+  }
+
+  @override
+  String timerConditionRun(String run, String target) {
+    return '$run of $target';
+  }
+
+  @override
+  String timerConditionDone(String target) {
+    return 'Done · $target';
+  }
+
+  @override
+  String get logEditLast => 'Edit the last entry';
+
+  @override
+  String get notesView => 'Notes';
+
+  @override
+  String get notesSearchHint => 'Search notes  (#tag, words)';
+
+  @override
+  String notesRecent(int count) {
+    return 'Recent · $count';
+  }
+
+  @override
+  String get notesNone =>
+      'No notes yet. New note makes one that belongs to no task.';
+
+  @override
+  String get notesTagAbove => 'Include tags of items above';
+
+  @override
+  String get notesFilterTask => 'Task';
+
+  @override
+  String notesUnder(String task) {
+    return 'Under $task';
+  }
+
+  @override
+  String get notesPickTask => 'Show notes under…';
+
+  @override
+  String get notesFilterLoose => 'Loose notes only';
+
+  @override
+  String get notesLoose => 'Loose note';
+
+  @override
+  String noteLinksTitle(int count) {
+    return 'Links ($count)';
+  }
+
+  @override
+  String get noteLinksNotes => 'Notes';
+
+  @override
+  String get noteLinksItems => 'Items';
+
+  @override
+  String get noteLinksEmpty =>
+      'No links yet. While editing, type [[ to link a note or item.';
+
+  @override
+  String get noteLinksShow => 'Show links';
+
+  @override
+  String get noteLinksHide => 'Hide links';
+
+  @override
+  String linkNewNote(String title) {
+    return 'New note “$title”';
+  }
+
+  @override
+  String get linkNewNoteEnter => 'Press Enter to make it and link it';
+
+  @override
+  String tagMenuSearch(String name) {
+    return 'Search #$name';
+  }
+
+  @override
+  String get tagPassDown => 'Pass down to sub-items';
+
+  @override
+  String get tagPassedDown =>
+      'Passed down to everything below. Right-click to change.';
+
+  @override
+  String tagFrom(String name, String item) {
+    return '#$name · from $item';
+  }
+
+  @override
+  String get tagInherited => 'Passed down from an item above; change it there';
 }

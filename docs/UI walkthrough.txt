@@ -1,3 +1,13 @@
 UI walkthrough
 
+Concrete tasks currently have checkbox, timer, and counter options and I want to make some adjustments. 
+
+First, change checkbox to 'Finished' and give it a default value 'Finished' if no text is input.
+
+Timer and counter should have editable labels. 
+
+Next I want a new category: Log, also with an editable label. 
+
+
+
 

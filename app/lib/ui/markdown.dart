@@ -15,10 +15,13 @@ import 'node_link_picker.dart';
 /// links to items (`epa://node/<id>`) open them in the app, through
 /// [onOpenNode]; a link to a checkbox line opens its task.
 class MarkdownView extends ConsumerWidget {
-  const MarkdownView(this.data, {super.key, this.onOpenNode});
+  const MarkdownView(this.data, {super.key, this.onOpenNode, this.textStyle});
 
   final String data;
   final void Function(String id)? onOpenNode;
+
+  /// The paragraph style (body text by default), e.g. for a label.
+  final TextStyle? textStyle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,7 +30,7 @@ class MarkdownView extends ConsumerWidget {
       data: data,
       softLineBreak: true,
       styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-        p: theme.textTheme.bodyLarge,
+        p: textStyle ?? theme.textTheme.bodyLarge,
         code: theme.textTheme.bodyMedium?.copyWith(
           fontFamily: 'monospace',
           backgroundColor: theme.colorScheme.surfaceContainerHighest,
@@ -67,6 +70,7 @@ class MarkdownEditor extends StatefulWidget {
     this.minLines = 4,
     this.autofocus = false,
     this.trailing,
+    this.onNewNote,
   });
 
   final String value;
@@ -75,6 +79,9 @@ class MarkdownEditor extends StatefulWidget {
   final int minLines;
   final bool autofocus;
   final Widget? trailing;
+
+  /// Lets the link picker make a new note, named as typed (§6.3.1).
+  final Future<String> Function(String title)? onNewNote;
 
   @override
   State<MarkdownEditor> createState() => MarkdownEditorState();
@@ -115,7 +122,7 @@ class MarkdownEditorState extends State<MarkdownEditor> {
   /// selected text if there is some, or in place of [replacing].
   Future<void> _linkToItem({(int, int)? replacing}) async {
     _picking = true;
-    final picked = await pickNodeLink(context);
+    final picked = await pickNodeLink(context, onNewNote: widget.onNewNote);
     _picking = false;
     if (!mounted) return;
     if (picked == null) {

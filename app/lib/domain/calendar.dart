@@ -295,14 +295,17 @@ class CalendarService {
         (placed[p.nodeId] ??= []).add(p.parentNodeId!);
       }
     }
-    final tagged = <String>{
-      if (f.tagIds.isNotEmpty)
-        for (final r
-            in await (_db.select(_db.nodeTags)..where(
-                  (r) => r.deleted.equals(false) & r.tagId.isIn(f.tagIds),
-                ))
-                .get())
-          r.nodeId,
+    final tagRows = f.tagIds.isEmpty
+        ? const <NodeTag>[]
+        : await (_db.select(
+                _db.nodeTags,
+              )..where((r) => r.deleted.equals(false) & r.tagId.isIn(f.tagIds)))
+              .get();
+    final tagged = {for (final r in tagRows) r.nodeId};
+    // Passed down (§6.14): everything below has the tag too.
+    final passing = {
+      for (final r in tagRows)
+        if (r.passDown) r.nodeId,
     };
     final valued = <String>{
       if (f.valueIds.isNotEmpty)
@@ -338,7 +341,9 @@ class CalendarService {
     }
 
     return (n) =>
-        (f.tagIds.isEmpty || tagged.contains(n.id)) &&
+        (f.tagIds.isEmpty ||
+            tagged.contains(n.id) ||
+            (passing.isNotEmpty && above(n.id).any(passing.contains))) &&
         (f.valueIds.isEmpty ||
             valued.contains(n.id) ||
             above(n.id).any(valued.contains)) &&

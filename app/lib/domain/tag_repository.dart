@@ -7,12 +7,24 @@ import 'inline_tags.dart';
 
 /// A tag on a node, and whether it came from the node's text.
 class NodeTagEntry {
-  const NodeTagEntry(this.tag, this.origin);
+  const NodeTagEntry(this.tag, this.origin, {this.passDown = false});
   final Tag tag;
   final LinkOrigin origin;
 
+  /// Passed down to every item below (§6.14).
+  final bool passDown;
+
   /// From `#name` in the title or text: removed by editing the text.
   bool get inline => origin == LinkOrigin.inline;
+}
+
+/// A tag an item has because an item above passes it down (§6.14).
+class InheritedTag {
+  const InheritedTag(this.tag, this.from);
+  final Tag tag;
+
+  /// The nearest item above that passes it down.
+  final Node from;
 }
 
 /// A tag and how many items use it.
@@ -51,21 +63,16 @@ class TagRepository {
           .get();
 
   /// Live tags with how many items use each: favourites first, then by name.
+  /// A passed-down tag counts on every item below too.
   Stream<List<TagUsage>> watchUsage() => _db
       .customSelect(
-        '''
-        SELECT t.id AS id, COUNT(DISTINCT n.id) AS uses FROM tags t
-        LEFT JOIN node_tags r ON r.tag_id = t.id AND r.deleted = 0
-        LEFT JOIN nodes n ON n.id = r.node_id AND n.deleted = 0
-        WHERE t.deleted = 0
-        GROUP BY t.id
-        ''',
-        readsFrom: {_db.tags, _db.nodeTags, _db.nodes},
+        'SELECT 1 AS tag_usage',
+        readsFrom: {_db.tags, _db.nodeTags, _db.nodes, _db.placements},
       )
       .watch()
-      .asyncMap((rows) async {
+      .asyncMap((_) async {
         final counts = {
-          for (final r in rows) r.read<String>('id'): r.read<int>('uses'),
+          for (final e in (await taggedItems()).entries) e.key: e.value.length,
         };
         final tags = await all();
         return [
@@ -219,6 +226,116 @@ class TagRepository {
     }
   }
 
+  /// Tag id → the items (not deleted) that have it, their own or passed
+  /// down from above (§6.14).
+  Future<Map<String, Set<String>>> taggedItems() async {
+    final live = <String>{};
+    final below = <String, List<String>>{};
+    for (final r
+        in await _db
+            .customSelect(
+              'SELECT id, parent_id FROM nodes WHERE deleted = 0',
+              readsFrom: {_db.nodes},
+            )
+            .get()) {
+      final id = r.read<String>('id');
+      live.add(id);
+      if (r.readNullable<String>('parent_id') case final p?) {
+        (below[p] ??= []).add(id);
+      }
+    }
+    for (final p in await (_db.select(
+      _db.placements,
+    )..where((p) => p.deleted.equals(false))).get()) {
+      if (p.parentNodeId != null) (below[p.parentNodeId!] ??= []).add(p.nodeId);
+    }
+    final out = <String, Set<String>>{};
+    for (final r in await (_db.select(
+      _db.nodeTags,
+    )..where((r) => r.deleted.equals(false))).get()) {
+      if (!live.contains(r.nodeId)) continue;
+      final items = out[r.tagId] ??= {};
+      items.add(r.nodeId);
+      if (!r.passDown) continue;
+      final stack = [r.nodeId];
+      final seen = <String>{r.nodeId};
+      while (stack.isNotEmpty && seen.length < 100000) {
+        for (final c in below[stack.removeLast()] ?? const <String>[]) {
+          if (live.contains(c) && seen.add(c)) {
+            items.add(c);
+            stack.add(c);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Passes [tagId] on [nodeId] down to every item below, or stops.
+  Future<void> setPassDown(String nodeId, String tagId, bool passDown) =>
+      _db.transaction(() async {
+        for (final r in await _rows(nodeId, tagId)) {
+          await _writer.update(
+            _db.nodeTags,
+            r.id,
+            NodeTagsCompanion(passDown: Value(passDown)),
+          );
+        }
+      });
+
+  /// Tags [nodeId] gets from items above that pass them down, nearest item
+  /// first; none it has itself. "Above" is the real parent and the parents
+  /// of shortcuts to it, as for values (§5.2).
+  Future<List<InheritedTag>> inheritedOf(String nodeId) async {
+    final own = {for (final e in await of(nodeId)) e.tag.id};
+    final out = <InheritedTag>[];
+    final visited = <String>{nodeId};
+    var frontier = [nodeId];
+    for (var depth = 0; frontier.isNotEmpty && depth < 1000; depth++) {
+      final next = <String>[];
+      for (final id in frontier) {
+        for (final parentId in await _parentsOf(id)) {
+          if (!visited.add(parentId)) continue;
+          final parent = await (_db.select(
+            _db.nodes,
+          )..where((n) => n.id.equals(parentId))).getSingleOrNull();
+          if (parent == null || parent.deleted) continue;
+          for (final e in await of(parentId)) {
+            if (e.passDown && own.add(e.tag.id)) {
+              out.add(InheritedTag(e.tag, parent));
+            }
+          }
+          next.add(parentId);
+        }
+      }
+      frontier = next;
+    }
+    return out;
+  }
+
+  /// Re-reads [inheritedOf] whenever items, tags or shortcuts change.
+  Stream<List<InheritedTag>> watchInherited(String nodeId) => _db
+      .customSelect(
+        'SELECT 1 AS inherited_tags',
+        readsFrom: {_db.nodes, _db.tags, _db.nodeTags, _db.placements},
+      )
+      .watch()
+      .asyncMap((_) => inheritedOf(nodeId));
+
+  Future<List<String>> _parentsOf(String id) async {
+    final node = await (_db.select(
+      _db.nodes,
+    )..where((n) => n.id.equals(id))).getSingleOrNull();
+    final placed = await (_db.select(
+      _db.placements,
+    )..where((p) => p.nodeId.equals(id) & p.deleted.equals(false))).get();
+    return [
+      if (node?.parentId != null) node!.parentId!,
+      for (final p in placed)
+        if (p.parentNodeId != null) p.parentNodeId!,
+    ];
+  }
+
   /// The live tag called [name] (any case), if there is one.
   Future<Tag?> byName(String name) async =>
       (await _named(name)).where((t) => !t.deleted).firstOrNull;
@@ -248,8 +365,11 @@ class TagRepository {
             OrderingTerm(expression: _db.tags.name.collate(Collate.noCase)),
           ]);
     return q.map(
-      (r) =>
-          NodeTagEntry(r.readTable(_db.tags), r.readTable(_db.nodeTags).origin),
+      (r) => NodeTagEntry(
+        r.readTable(_db.tags),
+        r.readTable(_db.nodeTags).origin,
+        passDown: r.readTable(_db.nodeTags).passDown,
+      ),
     );
   }
 
@@ -352,6 +472,7 @@ class TagRepository {
           nodeId: Value(nodeId),
           tagId: Value(tagId),
           origin: Value(origin),
+          passDown: const Value(false),
           deleted: const Value(false),
         ),
       );

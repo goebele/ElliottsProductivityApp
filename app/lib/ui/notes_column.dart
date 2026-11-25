@@ -8,6 +8,7 @@ import '../providers.dart';
 import 'files.dart';
 import 'labels.dart';
 import 'linked_notes.dart';
+import 'logs_ui.dart';
 import 'tree_pane.dart';
 import 'tree_providers.dart';
 
@@ -84,6 +85,7 @@ class NotesColumn extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 4),
+        LogsButton(nodeId: parentId),
         NotesList(parentId: parentId, onOpen: onOpen),
         FilesList(nodeId: parentId),
         LinkedNotesList(childId: parentId, onOpen: onOpen),
@@ -109,6 +111,7 @@ class NotesSection extends ConsumerWidget {
       leading: const Icon(Icons.sticky_note_2_outlined),
       title: Text(l10n.notesToggle(count)),
       children: [
+        LogsButton(nodeId: parentId),
         NotesList(parentId: parentId, onOpen: onOpen),
         FilesList(nodeId: parentId),
         LinkedNotesList(childId: parentId, onOpen: onOpen),

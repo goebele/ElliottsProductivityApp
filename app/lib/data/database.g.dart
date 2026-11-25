@@ -350,6 +350,39 @@ class $NodesTable extends Nodes with TableInfo<$NodesTable, Node> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _timerLabelMeta = const VerificationMeta(
+    'timerLabel',
+  );
+  @override
+  late final GeneratedColumn<String> timerLabel = GeneratedColumn<String>(
+    'timer_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _counterLabelMeta = const VerificationMeta(
+    'counterLabel',
+  );
+  @override
+  late final GeneratedColumn<String> counterLabel = GeneratedColumn<String>(
+    'counter_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _logDefsMeta = const VerificationMeta(
+    'logDefs',
+  );
+  @override
+  late final GeneratedColumn<String> logDefs = GeneratedColumn<String>(
+    'log_defs',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _progressOverrideMeta = const VerificationMeta(
     'progressOverride',
   );
@@ -427,6 +460,9 @@ class $NodesTable extends Nodes with TableInfo<$NodesTable, Node> {
     target,
     counterTarget,
     timerMinutes,
+    timerLabel,
+    counterLabel,
+    logDefs,
     progressOverride,
     lifecycle,
     lifecycleAt,
@@ -649,6 +685,27 @@ class $NodesTable extends Nodes with TableInfo<$NodesTable, Node> {
         ),
       );
     }
+    if (data.containsKey('timer_label')) {
+      context.handle(
+        _timerLabelMeta,
+        timerLabel.isAcceptableOrUnknown(data['timer_label']!, _timerLabelMeta),
+      );
+    }
+    if (data.containsKey('counter_label')) {
+      context.handle(
+        _counterLabelMeta,
+        counterLabel.isAcceptableOrUnknown(
+          data['counter_label']!,
+          _counterLabelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('log_defs')) {
+      context.handle(
+        _logDefsMeta,
+        logDefs.isAcceptableOrUnknown(data['log_defs']!, _logDefsMeta),
+      );
+    }
     if (data.containsKey('progress_override')) {
       context.handle(
         _progressOverrideMeta,
@@ -821,6 +878,18 @@ class $NodesTable extends Nodes with TableInfo<$NodesTable, Node> {
         DriftSqlType.int,
         data['${effectivePrefix}timer_minutes'],
       ),
+      timerLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}timer_label'],
+      ),
+      counterLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}counter_label'],
+      ),
+      logDefs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}log_defs'],
+      ),
       progressOverride: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}progress_override'],
@@ -949,6 +1018,16 @@ class Node extends DataClass implements Insertable<Node> {
   /// A timer requirement: the minutes to track ("practice 30 min").
   final int? timerMinutes;
 
+  /// The timer's and counter's labels (Markdown, one line); null shows
+  /// "Timer" / "Counter" (v0.24).
+  final String? timerLabel;
+  final String? counterLabel;
+
+  /// Log requirements (§6.7.1, v0.24), as JSON:
+  /// `[{"id": …, "kind": "text|number|duration", "label": "…"}]`. Each is
+  /// met once submitted (per occurrence); submissions are [LogEntries].
+  final String? logDefs;
+
   /// Progress set by hand (0–100), instead of counting done items (§6.16).
   final int? progressOverride;
 
@@ -992,6 +1071,9 @@ class Node extends DataClass implements Insertable<Node> {
     this.target,
     this.counterTarget,
     this.timerMinutes,
+    this.timerLabel,
+    this.counterLabel,
+    this.logDefs,
     this.progressOverride,
     required this.lifecycle,
     this.lifecycleAt,
@@ -1075,6 +1157,15 @@ class Node extends DataClass implements Insertable<Node> {
     }
     if (!nullToAbsent || timerMinutes != null) {
       map['timer_minutes'] = Variable<int>(timerMinutes);
+    }
+    if (!nullToAbsent || timerLabel != null) {
+      map['timer_label'] = Variable<String>(timerLabel);
+    }
+    if (!nullToAbsent || counterLabel != null) {
+      map['counter_label'] = Variable<String>(counterLabel);
+    }
+    if (!nullToAbsent || logDefs != null) {
+      map['log_defs'] = Variable<String>(logDefs);
     }
     if (!nullToAbsent || progressOverride != null) {
       map['progress_override'] = Variable<int>(progressOverride);
@@ -1161,6 +1252,15 @@ class Node extends DataClass implements Insertable<Node> {
       timerMinutes: timerMinutes == null && nullToAbsent
           ? const Value.absent()
           : Value(timerMinutes),
+      timerLabel: timerLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timerLabel),
+      counterLabel: counterLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(counterLabel),
+      logDefs: logDefs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(logDefs),
       progressOverride: progressOverride == null && nullToAbsent
           ? const Value.absent()
           : Value(progressOverride),
@@ -1212,6 +1312,9 @@ class Node extends DataClass implements Insertable<Node> {
       target: serializer.fromJson<int?>(json['target']),
       counterTarget: serializer.fromJson<int?>(json['counterTarget']),
       timerMinutes: serializer.fromJson<int?>(json['timerMinutes']),
+      timerLabel: serializer.fromJson<String?>(json['timerLabel']),
+      counterLabel: serializer.fromJson<String?>(json['counterLabel']),
+      logDefs: serializer.fromJson<String?>(json['logDefs']),
       progressOverride: serializer.fromJson<int?>(json['progressOverride']),
       lifecycle: $NodesTable.$converterlifecycle.fromJson(
         serializer.fromJson<String>(json['lifecycle']),
@@ -1256,6 +1359,9 @@ class Node extends DataClass implements Insertable<Node> {
       'target': serializer.toJson<int?>(target),
       'counterTarget': serializer.toJson<int?>(counterTarget),
       'timerMinutes': serializer.toJson<int?>(timerMinutes),
+      'timerLabel': serializer.toJson<String?>(timerLabel),
+      'counterLabel': serializer.toJson<String?>(counterLabel),
+      'logDefs': serializer.toJson<String?>(logDefs),
       'progressOverride': serializer.toJson<int?>(progressOverride),
       'lifecycle': serializer.toJson<String>(
         $NodesTable.$converterlifecycle.toJson(lifecycle),
@@ -1298,6 +1404,9 @@ class Node extends DataClass implements Insertable<Node> {
     Value<int?> target = const Value.absent(),
     Value<int?> counterTarget = const Value.absent(),
     Value<int?> timerMinutes = const Value.absent(),
+    Value<String?> timerLabel = const Value.absent(),
+    Value<String?> counterLabel = const Value.absent(),
+    Value<String?> logDefs = const Value.absent(),
     Value<int?> progressOverride = const Value.absent(),
     Lifecycle? lifecycle,
     Value<DateTime?> lifecycleAt = const Value.absent(),
@@ -1339,6 +1448,9 @@ class Node extends DataClass implements Insertable<Node> {
         ? counterTarget.value
         : this.counterTarget,
     timerMinutes: timerMinutes.present ? timerMinutes.value : this.timerMinutes,
+    timerLabel: timerLabel.present ? timerLabel.value : this.timerLabel,
+    counterLabel: counterLabel.present ? counterLabel.value : this.counterLabel,
+    logDefs: logDefs.present ? logDefs.value : this.logDefs,
     progressOverride: progressOverride.present
         ? progressOverride.value
         : this.progressOverride,
@@ -1402,6 +1514,13 @@ class Node extends DataClass implements Insertable<Node> {
       timerMinutes: data.timerMinutes.present
           ? data.timerMinutes.value
           : this.timerMinutes,
+      timerLabel: data.timerLabel.present
+          ? data.timerLabel.value
+          : this.timerLabel,
+      counterLabel: data.counterLabel.present
+          ? data.counterLabel.value
+          : this.counterLabel,
+      logDefs: data.logDefs.present ? data.logDefs.value : this.logDefs,
       progressOverride: data.progressOverride.present
           ? data.progressOverride.value
           : this.progressOverride,
@@ -1450,6 +1569,9 @@ class Node extends DataClass implements Insertable<Node> {
           ..write('target: $target, ')
           ..write('counterTarget: $counterTarget, ')
           ..write('timerMinutes: $timerMinutes, ')
+          ..write('timerLabel: $timerLabel, ')
+          ..write('counterLabel: $counterLabel, ')
+          ..write('logDefs: $logDefs, ')
           ..write('progressOverride: $progressOverride, ')
           ..write('lifecycle: $lifecycle, ')
           ..write('lifecycleAt: $lifecycleAt, ')
@@ -1492,6 +1614,9 @@ class Node extends DataClass implements Insertable<Node> {
     target,
     counterTarget,
     timerMinutes,
+    timerLabel,
+    counterLabel,
+    logDefs,
     progressOverride,
     lifecycle,
     lifecycleAt,
@@ -1533,6 +1658,9 @@ class Node extends DataClass implements Insertable<Node> {
           other.target == this.target &&
           other.counterTarget == this.counterTarget &&
           other.timerMinutes == this.timerMinutes &&
+          other.timerLabel == this.timerLabel &&
+          other.counterLabel == this.counterLabel &&
+          other.logDefs == this.logDefs &&
           other.progressOverride == this.progressOverride &&
           other.lifecycle == this.lifecycle &&
           other.lifecycleAt == this.lifecycleAt &&
@@ -1572,6 +1700,9 @@ class NodesCompanion extends UpdateCompanion<Node> {
   final Value<int?> target;
   final Value<int?> counterTarget;
   final Value<int?> timerMinutes;
+  final Value<String?> timerLabel;
+  final Value<String?> counterLabel;
+  final Value<String?> logDefs;
   final Value<int?> progressOverride;
   final Value<Lifecycle> lifecycle;
   final Value<DateTime?> lifecycleAt;
@@ -1610,6 +1741,9 @@ class NodesCompanion extends UpdateCompanion<Node> {
     this.target = const Value.absent(),
     this.counterTarget = const Value.absent(),
     this.timerMinutes = const Value.absent(),
+    this.timerLabel = const Value.absent(),
+    this.counterLabel = const Value.absent(),
+    this.logDefs = const Value.absent(),
     this.progressOverride = const Value.absent(),
     this.lifecycle = const Value.absent(),
     this.lifecycleAt = const Value.absent(),
@@ -1649,6 +1783,9 @@ class NodesCompanion extends UpdateCompanion<Node> {
     this.target = const Value.absent(),
     this.counterTarget = const Value.absent(),
     this.timerMinutes = const Value.absent(),
+    this.timerLabel = const Value.absent(),
+    this.counterLabel = const Value.absent(),
+    this.logDefs = const Value.absent(),
     this.progressOverride = const Value.absent(),
     this.lifecycle = const Value.absent(),
     this.lifecycleAt = const Value.absent(),
@@ -1696,6 +1833,9 @@ class NodesCompanion extends UpdateCompanion<Node> {
     Expression<int>? target,
     Expression<int>? counterTarget,
     Expression<int>? timerMinutes,
+    Expression<String>? timerLabel,
+    Expression<String>? counterLabel,
+    Expression<String>? logDefs,
     Expression<int>? progressOverride,
     Expression<String>? lifecycle,
     Expression<DateTime>? lifecycleAt,
@@ -1736,6 +1876,9 @@ class NodesCompanion extends UpdateCompanion<Node> {
       if (target != null) 'target': target,
       if (counterTarget != null) 'counter_target': counterTarget,
       if (timerMinutes != null) 'timer_minutes': timerMinutes,
+      if (timerLabel != null) 'timer_label': timerLabel,
+      if (counterLabel != null) 'counter_label': counterLabel,
+      if (logDefs != null) 'log_defs': logDefs,
       if (progressOverride != null) 'progress_override': progressOverride,
       if (lifecycle != null) 'lifecycle': lifecycle,
       if (lifecycleAt != null) 'lifecycle_at': lifecycleAt,
@@ -1777,6 +1920,9 @@ class NodesCompanion extends UpdateCompanion<Node> {
     Value<int?>? target,
     Value<int?>? counterTarget,
     Value<int?>? timerMinutes,
+    Value<String?>? timerLabel,
+    Value<String?>? counterLabel,
+    Value<String?>? logDefs,
     Value<int?>? progressOverride,
     Value<Lifecycle>? lifecycle,
     Value<DateTime?>? lifecycleAt,
@@ -1816,6 +1962,9 @@ class NodesCompanion extends UpdateCompanion<Node> {
       target: target ?? this.target,
       counterTarget: counterTarget ?? this.counterTarget,
       timerMinutes: timerMinutes ?? this.timerMinutes,
+      timerLabel: timerLabel ?? this.timerLabel,
+      counterLabel: counterLabel ?? this.counterLabel,
+      logDefs: logDefs ?? this.logDefs,
       progressOverride: progressOverride ?? this.progressOverride,
       lifecycle: lifecycle ?? this.lifecycle,
       lifecycleAt: lifecycleAt ?? this.lifecycleAt,
@@ -1931,6 +2080,15 @@ class NodesCompanion extends UpdateCompanion<Node> {
     if (timerMinutes.present) {
       map['timer_minutes'] = Variable<int>(timerMinutes.value);
     }
+    if (timerLabel.present) {
+      map['timer_label'] = Variable<String>(timerLabel.value);
+    }
+    if (counterLabel.present) {
+      map['counter_label'] = Variable<String>(counterLabel.value);
+    }
+    if (logDefs.present) {
+      map['log_defs'] = Variable<String>(logDefs.value);
+    }
     if (progressOverride.present) {
       map['progress_override'] = Variable<int>(progressOverride.value);
     }
@@ -1986,6 +2144,9 @@ class NodesCompanion extends UpdateCompanion<Node> {
           ..write('target: $target, ')
           ..write('counterTarget: $counterTarget, ')
           ..write('timerMinutes: $timerMinutes, ')
+          ..write('timerLabel: $timerLabel, ')
+          ..write('counterLabel: $counterLabel, ')
+          ..write('logDefs: $logDefs, ')
           ..write('progressOverride: $progressOverride, ')
           ..write('lifecycle: $lifecycle, ')
           ..write('lifecycleAt: $lifecycleAt, ')
@@ -8522,6 +8683,21 @@ class $NodeTagsTable extends NodeTags with TableInfo<$NodeTagsTable, NodeTag> {
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<LinkOrigin>($NodeTagsTable.$converterorigin);
+  static const VerificationMeta _passDownMeta = const VerificationMeta(
+    'passDown',
+  );
+  @override
+  late final GeneratedColumn<bool> passDown = GeneratedColumn<bool>(
+    'pass_down',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pass_down" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -8534,6 +8710,7 @@ class $NodeTagsTable extends NodeTags with TableInfo<$NodeTagsTable, NodeTag> {
     nodeId,
     tagId,
     origin,
+    passDown,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -8614,6 +8791,12 @@ class $NodeTagsTable extends NodeTags with TableInfo<$NodeTagsTable, NodeTag> {
     } else if (isInserting) {
       context.missing(_tagIdMeta);
     }
+    if (data.containsKey('pass_down')) {
+      context.handle(
+        _passDownMeta,
+        passDown.isAcceptableOrUnknown(data['pass_down']!, _passDownMeta),
+      );
+    }
     return context;
   }
 
@@ -8665,6 +8848,10 @@ class $NodeTagsTable extends NodeTags with TableInfo<$NodeTagsTable, NodeTag> {
           data['${effectivePrefix}origin'],
         )!,
       ),
+      passDown: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pass_down'],
+      )!,
     );
   }
 
@@ -8699,6 +8886,10 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
   final String nodeId;
   final String tagId;
   final LinkOrigin origin;
+
+  /// Passed down (v0.26, §6.14): every item below has the tag too, shown
+  /// faded with where it comes from.
+  final bool passDown;
   const NodeTag({
     required this.id,
     required this.spaceId,
@@ -8710,6 +8901,7 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
     required this.nodeId,
     required this.tagId,
     required this.origin,
+    required this.passDown,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -8728,6 +8920,7 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
         $NodeTagsTable.$converterorigin.toSql(origin),
       );
     }
+    map['pass_down'] = Variable<bool>(passDown);
     return map;
   }
 
@@ -8743,6 +8936,7 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
       nodeId: Value(nodeId),
       tagId: Value(tagId),
       origin: Value(origin),
+      passDown: Value(passDown),
     );
   }
 
@@ -8762,6 +8956,7 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
       nodeId: serializer.fromJson<String>(json['nodeId']),
       tagId: serializer.fromJson<String>(json['tagId']),
       origin: serializer.fromJson<LinkOrigin>(json['origin']),
+      passDown: serializer.fromJson<bool>(json['passDown']),
     );
   }
   @override
@@ -8778,6 +8973,7 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
       'nodeId': serializer.toJson<String>(nodeId),
       'tagId': serializer.toJson<String>(tagId),
       'origin': serializer.toJson<LinkOrigin>(origin),
+      'passDown': serializer.toJson<bool>(passDown),
     };
   }
 
@@ -8792,6 +8988,7 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
     String? nodeId,
     String? tagId,
     LinkOrigin? origin,
+    bool? passDown,
   }) => NodeTag(
     id: id ?? this.id,
     spaceId: spaceId ?? this.spaceId,
@@ -8803,6 +9000,7 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
     nodeId: nodeId ?? this.nodeId,
     tagId: tagId ?? this.tagId,
     origin: origin ?? this.origin,
+    passDown: passDown ?? this.passDown,
   );
   NodeTag copyWithCompanion(NodeTagsCompanion data) {
     return NodeTag(
@@ -8816,6 +9014,7 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
       nodeId: data.nodeId.present ? data.nodeId.value : this.nodeId,
       tagId: data.tagId.present ? data.tagId.value : this.tagId,
       origin: data.origin.present ? data.origin.value : this.origin,
+      passDown: data.passDown.present ? data.passDown.value : this.passDown,
     );
   }
 
@@ -8831,7 +9030,8 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
           ..write('deleted: $deleted, ')
           ..write('nodeId: $nodeId, ')
           ..write('tagId: $tagId, ')
-          ..write('origin: $origin')
+          ..write('origin: $origin, ')
+          ..write('passDown: $passDown')
           ..write(')'))
         .toString();
   }
@@ -8848,6 +9048,7 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
     nodeId,
     tagId,
     origin,
+    passDown,
   );
   @override
   bool operator ==(Object other) =>
@@ -8862,7 +9063,8 @@ class NodeTag extends DataClass implements Insertable<NodeTag> {
           other.deleted == this.deleted &&
           other.nodeId == this.nodeId &&
           other.tagId == this.tagId &&
-          other.origin == this.origin);
+          other.origin == this.origin &&
+          other.passDown == this.passDown);
 }
 
 class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
@@ -8876,6 +9078,7 @@ class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
   final Value<String> nodeId;
   final Value<String> tagId;
   final Value<LinkOrigin> origin;
+  final Value<bool> passDown;
   final Value<int> rowid;
   const NodeTagsCompanion({
     this.id = const Value.absent(),
@@ -8888,6 +9091,7 @@ class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
     this.nodeId = const Value.absent(),
     this.tagId = const Value.absent(),
     this.origin = const Value.absent(),
+    this.passDown = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   NodeTagsCompanion.insert({
@@ -8901,6 +9105,7 @@ class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
     required String nodeId,
     required String tagId,
     required LinkOrigin origin,
+    this.passDown = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        spaceId = Value(spaceId),
@@ -8922,6 +9127,7 @@ class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
     Expression<String>? nodeId,
     Expression<String>? tagId,
     Expression<String>? origin,
+    Expression<bool>? passDown,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -8935,6 +9141,7 @@ class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
       if (nodeId != null) 'node_id': nodeId,
       if (tagId != null) 'tag_id': tagId,
       if (origin != null) 'origin': origin,
+      if (passDown != null) 'pass_down': passDown,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -8950,6 +9157,7 @@ class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
     Value<String>? nodeId,
     Value<String>? tagId,
     Value<LinkOrigin>? origin,
+    Value<bool>? passDown,
     Value<int>? rowid,
   }) {
     return NodeTagsCompanion(
@@ -8963,6 +9171,7 @@ class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
       nodeId: nodeId ?? this.nodeId,
       tagId: tagId ?? this.tagId,
       origin: origin ?? this.origin,
+      passDown: passDown ?? this.passDown,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -9002,6 +9211,9 @@ class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
         $NodeTagsTable.$converterorigin.toSql(origin.value),
       );
     }
+    if (passDown.present) {
+      map['pass_down'] = Variable<bool>(passDown.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -9021,6 +9233,7 @@ class NodeTagsCompanion extends UpdateCompanion<NodeTag> {
           ..write('nodeId: $nodeId, ')
           ..write('tagId: $tagId, ')
           ..write('origin: $origin, ')
+          ..write('passDown: $passDown, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -15367,6 +15580,819 @@ class CounterTicksCompanion extends UpdateCompanion<CounterTick> {
   }
 }
 
+class $LogEntriesTable extends LogEntries
+    with TableInfo<$LogEntriesTable, LogEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LogEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _spaceIdMeta = const VerificationMeta(
+    'spaceId',
+  );
+  @override
+  late final GeneratedColumn<String> spaceId = GeneratedColumn<String>(
+    'space_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hlcMeta = const VerificationMeta('hlc');
+  @override
+  late final GeneratedColumn<String> hlc = GeneratedColumn<String>(
+    'hlc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _nodeIdMeta = const VerificationMeta('nodeId');
+  @override
+  late final GeneratedColumn<String> nodeId = GeneratedColumn<String>(
+    'node_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _logIdMeta = const VerificationMeta('logId');
+  @override
+  late final GeneratedColumn<String> logId = GeneratedColumn<String>(
+    'log_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _occurrenceDateMeta = const VerificationMeta(
+    'occurrenceDate',
+  );
+  @override
+  late final GeneratedColumn<String> occurrenceDate = GeneratedColumn<String>(
+    'occurrence_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _loggedAtMeta = const VerificationMeta(
+    'loggedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> loggedAt = GeneratedColumn<DateTime>(
+    'logged_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _numberMeta = const VerificationMeta('number');
+  @override
+  late final GeneratedColumn<double> number = GeneratedColumn<double>(
+    'number',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _minutesMeta = const VerificationMeta(
+    'minutes',
+  );
+  @override
+  late final GeneratedColumn<int> minutes = GeneratedColumn<int>(
+    'minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteIdMeta = const VerificationMeta('noteId');
+  @override
+  late final GeneratedColumn<String> noteId = GeneratedColumn<String>(
+    'note_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    spaceId,
+    createdAt,
+    createdBy,
+    updatedBy,
+    hlc,
+    deleted,
+    nodeId,
+    logId,
+    occurrenceDate,
+    loggedAt,
+    number,
+    minutes,
+    noteId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'log_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LogEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('space_id')) {
+      context.handle(
+        _spaceIdMeta,
+        spaceId.isAcceptableOrUnknown(data['space_id']!, _spaceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_spaceIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('hlc')) {
+      context.handle(
+        _hlcMeta,
+        hlc.isAcceptableOrUnknown(data['hlc']!, _hlcMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_hlcMeta);
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    if (data.containsKey('node_id')) {
+      context.handle(
+        _nodeIdMeta,
+        nodeId.isAcceptableOrUnknown(data['node_id']!, _nodeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nodeIdMeta);
+    }
+    if (data.containsKey('log_id')) {
+      context.handle(
+        _logIdMeta,
+        logId.isAcceptableOrUnknown(data['log_id']!, _logIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_logIdMeta);
+    }
+    if (data.containsKey('occurrence_date')) {
+      context.handle(
+        _occurrenceDateMeta,
+        occurrenceDate.isAcceptableOrUnknown(
+          data['occurrence_date']!,
+          _occurrenceDateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('logged_at')) {
+      context.handle(
+        _loggedAtMeta,
+        loggedAt.isAcceptableOrUnknown(data['logged_at']!, _loggedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_loggedAtMeta);
+    }
+    if (data.containsKey('number')) {
+      context.handle(
+        _numberMeta,
+        number.isAcceptableOrUnknown(data['number']!, _numberMeta),
+      );
+    }
+    if (data.containsKey('minutes')) {
+      context.handle(
+        _minutesMeta,
+        minutes.isAcceptableOrUnknown(data['minutes']!, _minutesMeta),
+      );
+    }
+    if (data.containsKey('note_id')) {
+      context.handle(
+        _noteIdMeta,
+        noteId.isAcceptableOrUnknown(data['note_id']!, _noteIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  LogEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LogEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      spaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}space_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      hlc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hlc'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+      nodeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}node_id'],
+      )!,
+      logId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}log_id'],
+      )!,
+      occurrenceDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}occurrence_date'],
+      ),
+      loggedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}logged_at'],
+      )!,
+      number: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}number'],
+      ),
+      minutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minutes'],
+      ),
+      noteId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note_id'],
+      ),
+    );
+  }
+
+  @override
+  $LogEntriesTable createAlias(String alias) {
+    return $LogEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class LogEntry extends DataClass implements Insertable<LogEntry> {
+  /// UUIDv7.
+  final String id;
+
+  /// The space this row belongs to (§5.0, D13).
+  final String spaceId;
+  final DateTime createdAt;
+
+  /// User ID of the creator.
+  final String createdBy;
+
+  /// User ID of whoever made the latest change.
+  final String updatedBy;
+
+  /// Hybrid logical clock stamp of the latest change (see `sync/hlc.dart`).
+  final String hlc;
+
+  /// Tombstone flag. Rows are never hard-deleted until compaction.
+  final bool deleted;
+  final String nodeId;
+  final String logId;
+  final String? occurrenceDate;
+  final DateTime loggedAt;
+  final double? number;
+  final int? minutes;
+  final String? noteId;
+  const LogEntry({
+    required this.id,
+    required this.spaceId,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedBy,
+    required this.hlc,
+    required this.deleted,
+    required this.nodeId,
+    required this.logId,
+    this.occurrenceDate,
+    required this.loggedAt,
+    this.number,
+    this.minutes,
+    this.noteId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['space_id'] = Variable<String>(spaceId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_by'] = Variable<String>(updatedBy);
+    map['hlc'] = Variable<String>(hlc);
+    map['deleted'] = Variable<bool>(deleted);
+    map['node_id'] = Variable<String>(nodeId);
+    map['log_id'] = Variable<String>(logId);
+    if (!nullToAbsent || occurrenceDate != null) {
+      map['occurrence_date'] = Variable<String>(occurrenceDate);
+    }
+    map['logged_at'] = Variable<DateTime>(loggedAt);
+    if (!nullToAbsent || number != null) {
+      map['number'] = Variable<double>(number);
+    }
+    if (!nullToAbsent || minutes != null) {
+      map['minutes'] = Variable<int>(minutes);
+    }
+    if (!nullToAbsent || noteId != null) {
+      map['note_id'] = Variable<String>(noteId);
+    }
+    return map;
+  }
+
+  LogEntriesCompanion toCompanion(bool nullToAbsent) {
+    return LogEntriesCompanion(
+      id: Value(id),
+      spaceId: Value(spaceId),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedBy: Value(updatedBy),
+      hlc: Value(hlc),
+      deleted: Value(deleted),
+      nodeId: Value(nodeId),
+      logId: Value(logId),
+      occurrenceDate: occurrenceDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(occurrenceDate),
+      loggedAt: Value(loggedAt),
+      number: number == null && nullToAbsent
+          ? const Value.absent()
+          : Value(number),
+      minutes: minutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(minutes),
+      noteId: noteId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(noteId),
+    );
+  }
+
+  factory LogEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return LogEntry(
+      id: serializer.fromJson<String>(json['id']),
+      spaceId: serializer.fromJson<String>(json['spaceId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      hlc: serializer.fromJson<String>(json['hlc']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      nodeId: serializer.fromJson<String>(json['nodeId']),
+      logId: serializer.fromJson<String>(json['logId']),
+      occurrenceDate: serializer.fromJson<String?>(json['occurrenceDate']),
+      loggedAt: serializer.fromJson<DateTime>(json['loggedAt']),
+      number: serializer.fromJson<double?>(json['number']),
+      minutes: serializer.fromJson<int?>(json['minutes']),
+      noteId: serializer.fromJson<String?>(json['noteId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'spaceId': serializer.toJson<String>(spaceId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'hlc': serializer.toJson<String>(hlc),
+      'deleted': serializer.toJson<bool>(deleted),
+      'nodeId': serializer.toJson<String>(nodeId),
+      'logId': serializer.toJson<String>(logId),
+      'occurrenceDate': serializer.toJson<String?>(occurrenceDate),
+      'loggedAt': serializer.toJson<DateTime>(loggedAt),
+      'number': serializer.toJson<double?>(number),
+      'minutes': serializer.toJson<int?>(minutes),
+      'noteId': serializer.toJson<String?>(noteId),
+    };
+  }
+
+  LogEntry copyWith({
+    String? id,
+    String? spaceId,
+    DateTime? createdAt,
+    String? createdBy,
+    String? updatedBy,
+    String? hlc,
+    bool? deleted,
+    String? nodeId,
+    String? logId,
+    Value<String?> occurrenceDate = const Value.absent(),
+    DateTime? loggedAt,
+    Value<double?> number = const Value.absent(),
+    Value<int?> minutes = const Value.absent(),
+    Value<String?> noteId = const Value.absent(),
+  }) => LogEntry(
+    id: id ?? this.id,
+    spaceId: spaceId ?? this.spaceId,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedBy: updatedBy ?? this.updatedBy,
+    hlc: hlc ?? this.hlc,
+    deleted: deleted ?? this.deleted,
+    nodeId: nodeId ?? this.nodeId,
+    logId: logId ?? this.logId,
+    occurrenceDate: occurrenceDate.present
+        ? occurrenceDate.value
+        : this.occurrenceDate,
+    loggedAt: loggedAt ?? this.loggedAt,
+    number: number.present ? number.value : this.number,
+    minutes: minutes.present ? minutes.value : this.minutes,
+    noteId: noteId.present ? noteId.value : this.noteId,
+  );
+  LogEntry copyWithCompanion(LogEntriesCompanion data) {
+    return LogEntry(
+      id: data.id.present ? data.id.value : this.id,
+      spaceId: data.spaceId.present ? data.spaceId.value : this.spaceId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      hlc: data.hlc.present ? data.hlc.value : this.hlc,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      nodeId: data.nodeId.present ? data.nodeId.value : this.nodeId,
+      logId: data.logId.present ? data.logId.value : this.logId,
+      occurrenceDate: data.occurrenceDate.present
+          ? data.occurrenceDate.value
+          : this.occurrenceDate,
+      loggedAt: data.loggedAt.present ? data.loggedAt.value : this.loggedAt,
+      number: data.number.present ? data.number.value : this.number,
+      minutes: data.minutes.present ? data.minutes.value : this.minutes,
+      noteId: data.noteId.present ? data.noteId.value : this.noteId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LogEntry(')
+          ..write('id: $id, ')
+          ..write('spaceId: $spaceId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('hlc: $hlc, ')
+          ..write('deleted: $deleted, ')
+          ..write('nodeId: $nodeId, ')
+          ..write('logId: $logId, ')
+          ..write('occurrenceDate: $occurrenceDate, ')
+          ..write('loggedAt: $loggedAt, ')
+          ..write('number: $number, ')
+          ..write('minutes: $minutes, ')
+          ..write('noteId: $noteId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    spaceId,
+    createdAt,
+    createdBy,
+    updatedBy,
+    hlc,
+    deleted,
+    nodeId,
+    logId,
+    occurrenceDate,
+    loggedAt,
+    number,
+    minutes,
+    noteId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LogEntry &&
+          other.id == this.id &&
+          other.spaceId == this.spaceId &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedBy == this.updatedBy &&
+          other.hlc == this.hlc &&
+          other.deleted == this.deleted &&
+          other.nodeId == this.nodeId &&
+          other.logId == this.logId &&
+          other.occurrenceDate == this.occurrenceDate &&
+          other.loggedAt == this.loggedAt &&
+          other.number == this.number &&
+          other.minutes == this.minutes &&
+          other.noteId == this.noteId);
+}
+
+class LogEntriesCompanion extends UpdateCompanion<LogEntry> {
+  final Value<String> id;
+  final Value<String> spaceId;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<String> updatedBy;
+  final Value<String> hlc;
+  final Value<bool> deleted;
+  final Value<String> nodeId;
+  final Value<String> logId;
+  final Value<String?> occurrenceDate;
+  final Value<DateTime> loggedAt;
+  final Value<double?> number;
+  final Value<int?> minutes;
+  final Value<String?> noteId;
+  final Value<int> rowid;
+  const LogEntriesCompanion({
+    this.id = const Value.absent(),
+    this.spaceId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.hlc = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.nodeId = const Value.absent(),
+    this.logId = const Value.absent(),
+    this.occurrenceDate = const Value.absent(),
+    this.loggedAt = const Value.absent(),
+    this.number = const Value.absent(),
+    this.minutes = const Value.absent(),
+    this.noteId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LogEntriesCompanion.insert({
+    required String id,
+    required String spaceId,
+    required DateTime createdAt,
+    required String createdBy,
+    required String updatedBy,
+    required String hlc,
+    this.deleted = const Value.absent(),
+    required String nodeId,
+    required String logId,
+    this.occurrenceDate = const Value.absent(),
+    required DateTime loggedAt,
+    this.number = const Value.absent(),
+    this.minutes = const Value.absent(),
+    this.noteId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       spaceId = Value(spaceId),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedBy = Value(updatedBy),
+       hlc = Value(hlc),
+       nodeId = Value(nodeId),
+       logId = Value(logId),
+       loggedAt = Value(loggedAt);
+  static Insertable<LogEntry> custom({
+    Expression<String>? id,
+    Expression<String>? spaceId,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<String>? updatedBy,
+    Expression<String>? hlc,
+    Expression<bool>? deleted,
+    Expression<String>? nodeId,
+    Expression<String>? logId,
+    Expression<String>? occurrenceDate,
+    Expression<DateTime>? loggedAt,
+    Expression<double>? number,
+    Expression<int>? minutes,
+    Expression<String>? noteId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (spaceId != null) 'space_id': spaceId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (hlc != null) 'hlc': hlc,
+      if (deleted != null) 'deleted': deleted,
+      if (nodeId != null) 'node_id': nodeId,
+      if (logId != null) 'log_id': logId,
+      if (occurrenceDate != null) 'occurrence_date': occurrenceDate,
+      if (loggedAt != null) 'logged_at': loggedAt,
+      if (number != null) 'number': number,
+      if (minutes != null) 'minutes': minutes,
+      if (noteId != null) 'note_id': noteId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LogEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? spaceId,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<String>? updatedBy,
+    Value<String>? hlc,
+    Value<bool>? deleted,
+    Value<String>? nodeId,
+    Value<String>? logId,
+    Value<String?>? occurrenceDate,
+    Value<DateTime>? loggedAt,
+    Value<double?>? number,
+    Value<int?>? minutes,
+    Value<String?>? noteId,
+    Value<int>? rowid,
+  }) {
+    return LogEntriesCompanion(
+      id: id ?? this.id,
+      spaceId: spaceId ?? this.spaceId,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedBy: updatedBy ?? this.updatedBy,
+      hlc: hlc ?? this.hlc,
+      deleted: deleted ?? this.deleted,
+      nodeId: nodeId ?? this.nodeId,
+      logId: logId ?? this.logId,
+      occurrenceDate: occurrenceDate ?? this.occurrenceDate,
+      loggedAt: loggedAt ?? this.loggedAt,
+      number: number ?? this.number,
+      minutes: minutes ?? this.minutes,
+      noteId: noteId ?? this.noteId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (spaceId.present) {
+      map['space_id'] = Variable<String>(spaceId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (hlc.present) {
+      map['hlc'] = Variable<String>(hlc.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (nodeId.present) {
+      map['node_id'] = Variable<String>(nodeId.value);
+    }
+    if (logId.present) {
+      map['log_id'] = Variable<String>(logId.value);
+    }
+    if (occurrenceDate.present) {
+      map['occurrence_date'] = Variable<String>(occurrenceDate.value);
+    }
+    if (loggedAt.present) {
+      map['logged_at'] = Variable<DateTime>(loggedAt.value);
+    }
+    if (number.present) {
+      map['number'] = Variable<double>(number.value);
+    }
+    if (minutes.present) {
+      map['minutes'] = Variable<int>(minutes.value);
+    }
+    if (noteId.present) {
+      map['note_id'] = Variable<String>(noteId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LogEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('spaceId: $spaceId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('hlc: $hlc, ')
+          ..write('deleted: $deleted, ')
+          ..write('nodeId: $nodeId, ')
+          ..write('logId: $logId, ')
+          ..write('occurrenceDate: $occurrenceDate, ')
+          ..write('loggedAt: $loggedAt, ')
+          ..write('number: $number, ')
+          ..write('minutes: $minutes, ')
+          ..write('noteId: $noteId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ChangeLogTable extends ChangeLog
     with TableInfo<$ChangeLogTable, ChangeOp> {
   @override
@@ -16690,6 +17716,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TodayEntriesTable todayEntries = $TodayEntriesTable(this);
   late final $UserSettingsTable userSettings = $UserSettingsTable(this);
   late final $CounterTicksTable counterTicks = $CounterTicksTable(this);
+  late final $LogEntriesTable logEntries = $LogEntriesTable(this);
   late final $ChangeLogTable changeLog = $ChangeLogTable(this);
   late final $DevicesTable devices = $DevicesTable(this);
   late final $PendingUnknownOpsTable pendingUnknownOps =
@@ -16770,6 +17797,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'counter_ticks_node',
     'CREATE INDEX counter_ticks_node ON counter_ticks (node_id, occurrence_date)',
   );
+  late final Index logEntriesNode = Index(
+    'log_entries_node',
+    'CREATE INDEX log_entries_node ON log_entries (node_id, log_id)',
+  );
   late final Index occurrenceCompletionsNode = Index(
     'occurrence_completions_node',
     'CREATE INDEX occurrence_completions_node ON occurrence_completions (node_id, occurrence_date)',
@@ -16812,6 +17843,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     todayEntries,
     userSettings,
     counterTicks,
+    logEntries,
     changeLog,
     devices,
     pendingUnknownOps,
@@ -16834,6 +17866,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     activityNode,
     todayEntriesDate,
     counterTicksNode,
+    logEntriesNode,
     occurrenceCompletionsNode,
     changeLogHlc,
     changeLogField,
@@ -16900,6 +17933,9 @@ typedef $$NodesTableCreateCompanionBuilder = NodesCompanion Function({
   Value<int?> target,
   Value<int?> counterTarget,
   Value<int?> timerMinutes,
+  Value<String?> timerLabel,
+  Value<String?> counterLabel,
+  Value<String?> logDefs,
   Value<int?> progressOverride,
   Value<Lifecycle> lifecycle,
   Value<DateTime?> lifecycleAt,
@@ -16939,6 +17975,9 @@ typedef $$NodesTableUpdateCompanionBuilder = NodesCompanion Function({
   Value<int?> target,
   Value<int?> counterTarget,
   Value<int?> timerMinutes,
+  Value<String?> timerLabel,
+  Value<String?> counterLabel,
+  Value<String?> logDefs,
   Value<int?> progressOverride,
   Value<Lifecycle> lifecycle,
   Value<DateTime?> lifecycleAt,
@@ -17115,6 +18154,21 @@ class $$NodesTableFilterComposer extends Composer<_$AppDatabase, $NodesTable> {
 
   ColumnFilters<int> get timerMinutes => $composableBuilder(
     column: $table.timerMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timerLabel => $composableBuilder(
+    column: $table.timerLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get counterLabel => $composableBuilder(
+    column: $table.counterLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get logDefs => $composableBuilder(
+    column: $table.logDefs,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -17309,6 +18363,21 @@ class $$NodesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get timerLabel => $composableBuilder(
+    column: $table.timerLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get counterLabel => $composableBuilder(
+    column: $table.counterLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get logDefs => $composableBuilder(
+    column: $table.logDefs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get progressOverride => $composableBuilder(
     column: $table.progressOverride,
     builder: (column) => ColumnOrderings(column),
@@ -17456,6 +18525,19 @@ class $$NodesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get timerLabel => $composableBuilder(
+    column: $table.timerLabel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get counterLabel => $composableBuilder(
+    column: $table.counterLabel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get logDefs =>
+      $composableBuilder(column: $table.logDefs, builder: (column) => column);
+
   GeneratedColumn<int> get progressOverride => $composableBuilder(
     column: $table.progressOverride,
     builder: (column) => column,
@@ -17535,6 +18617,9 @@ class $$NodesTableTableManager
                 Value<int?> target = const Value.absent(),
                 Value<int?> counterTarget = const Value.absent(),
                 Value<int?> timerMinutes = const Value.absent(),
+                Value<String?> timerLabel = const Value.absent(),
+                Value<String?> counterLabel = const Value.absent(),
+                Value<String?> logDefs = const Value.absent(),
                 Value<int?> progressOverride = const Value.absent(),
                 Value<Lifecycle> lifecycle = const Value.absent(),
                 Value<DateTime?> lifecycleAt = const Value.absent(),
@@ -17573,6 +18658,9 @@ class $$NodesTableTableManager
                 target: target,
                 counterTarget: counterTarget,
                 timerMinutes: timerMinutes,
+                timerLabel: timerLabel,
+                counterLabel: counterLabel,
+                logDefs: logDefs,
                 progressOverride: progressOverride,
                 lifecycle: lifecycle,
                 lifecycleAt: lifecycleAt,
@@ -17613,6 +18701,9 @@ class $$NodesTableTableManager
                 Value<int?> target = const Value.absent(),
                 Value<int?> counterTarget = const Value.absent(),
                 Value<int?> timerMinutes = const Value.absent(),
+                Value<String?> timerLabel = const Value.absent(),
+                Value<String?> counterLabel = const Value.absent(),
+                Value<String?> logDefs = const Value.absent(),
                 Value<int?> progressOverride = const Value.absent(),
                 Value<Lifecycle> lifecycle = const Value.absent(),
                 Value<DateTime?> lifecycleAt = const Value.absent(),
@@ -17651,6 +18742,9 @@ class $$NodesTableTableManager
                 target: target,
                 counterTarget: counterTarget,
                 timerMinutes: timerMinutes,
+                timerLabel: timerLabel,
+                counterLabel: counterLabel,
+                logDefs: logDefs,
                 progressOverride: progressOverride,
                 lifecycle: lifecycle,
                 lifecycleAt: lifecycleAt,
@@ -20860,6 +21954,7 @@ typedef $$NodeTagsTableCreateCompanionBuilder = NodeTagsCompanion Function({
   required String nodeId,
   required String tagId,
   required LinkOrigin origin,
+  Value<bool> passDown,
   Value<int> rowid,
 });
 typedef $$NodeTagsTableUpdateCompanionBuilder = NodeTagsCompanion Function({
@@ -20873,6 +21968,7 @@ typedef $$NodeTagsTableUpdateCompanionBuilder = NodeTagsCompanion Function({
   Value<String> nodeId,
   Value<String> tagId,
   Value<LinkOrigin> origin,
+  Value<bool> passDown,
   Value<int> rowid,
 });
 
@@ -20935,6 +22031,11 @@ class $$NodeTagsTableFilterComposer
         column: $table.origin,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<bool> get passDown => $composableBuilder(
+    column: $table.passDown,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$NodeTagsTableOrderingComposer
@@ -20995,6 +22096,11 @@ class $$NodeTagsTableOrderingComposer
     column: $table.origin,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get passDown => $composableBuilder(
+    column: $table.passDown,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$NodeTagsTableAnnotationComposer
@@ -21035,6 +22141,9 @@ class $$NodeTagsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<LinkOrigin, String> get origin =>
       $composableBuilder(column: $table.origin, builder: (column) => column);
+
+  GeneratedColumn<bool> get passDown =>
+      $composableBuilder(column: $table.passDown, builder: (column) => column);
 }
 
 class $$NodeTagsTableTableManager
@@ -21075,6 +22184,7 @@ class $$NodeTagsTableTableManager
                 Value<String> nodeId = const Value.absent(),
                 Value<String> tagId = const Value.absent(),
                 Value<LinkOrigin> origin = const Value.absent(),
+                Value<bool> passDown = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NodeTagsCompanion(
                 id: id,
@@ -21087,6 +22197,7 @@ class $$NodeTagsTableTableManager
                 nodeId: nodeId,
                 tagId: tagId,
                 origin: origin,
+                passDown: passDown,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -21101,6 +22212,7 @@ class $$NodeTagsTableTableManager
                 required String nodeId,
                 required String tagId,
                 required LinkOrigin origin,
+                Value<bool> passDown = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => NodeTagsCompanion.insert(
                 id: id,
@@ -21113,6 +22225,7 @@ class $$NodeTagsTableTableManager
                 nodeId: nodeId,
                 tagId: tagId,
                 origin: origin,
+                passDown: passDown,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -24178,6 +25291,380 @@ typedef $$CounterTicksTableProcessedTableManager =
       CounterTick,
       PrefetchHooks Function()
     >;
+typedef $$LogEntriesTableCreateCompanionBuilder = LogEntriesCompanion Function({
+  required String id,
+  required String spaceId,
+  required DateTime createdAt,
+  required String createdBy,
+  required String updatedBy,
+  required String hlc,
+  Value<bool> deleted,
+  required String nodeId,
+  required String logId,
+  Value<String?> occurrenceDate,
+  required DateTime loggedAt,
+  Value<double?> number,
+  Value<int?> minutes,
+  Value<String?> noteId,
+  Value<int> rowid,
+});
+typedef $$LogEntriesTableUpdateCompanionBuilder = LogEntriesCompanion Function({
+  Value<String> id,
+  Value<String> spaceId,
+  Value<DateTime> createdAt,
+  Value<String> createdBy,
+  Value<String> updatedBy,
+  Value<String> hlc,
+  Value<bool> deleted,
+  Value<String> nodeId,
+  Value<String> logId,
+  Value<String?> occurrenceDate,
+  Value<DateTime> loggedAt,
+  Value<double?> number,
+  Value<int?> minutes,
+  Value<String?> noteId,
+  Value<int> rowid,
+});
+
+class $$LogEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $LogEntriesTable> {
+  $$LogEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get spaceId => $composableBuilder(
+    column: $table.spaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hlc => $composableBuilder(
+    column: $table.hlc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nodeId => $composableBuilder(
+    column: $table.nodeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get logId => $composableBuilder(
+    column: $table.logId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get occurrenceDate => $composableBuilder(
+    column: $table.occurrenceDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get loggedAt => $composableBuilder(
+    column: $table.loggedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get noteId => $composableBuilder(
+    column: $table.noteId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$LogEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LogEntriesTable> {
+  $$LogEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get spaceId => $composableBuilder(
+    column: $table.spaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hlc => $composableBuilder(
+    column: $table.hlc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nodeId => $composableBuilder(
+    column: $table.nodeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get logId => $composableBuilder(
+    column: $table.logId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get occurrenceDate => $composableBuilder(
+    column: $table.occurrenceDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get loggedAt => $composableBuilder(
+    column: $table.loggedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get number => $composableBuilder(
+    column: $table.number,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minutes => $composableBuilder(
+    column: $table.minutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get noteId => $composableBuilder(
+    column: $table.noteId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LogEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LogEntriesTable> {
+  $$LogEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get spaceId =>
+      $composableBuilder(column: $table.spaceId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedBy =>
+      $composableBuilder(column: $table.updatedBy, builder: (column) => column);
+
+  GeneratedColumn<String> get hlc =>
+      $composableBuilder(column: $table.hlc, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<String> get nodeId =>
+      $composableBuilder(column: $table.nodeId, builder: (column) => column);
+
+  GeneratedColumn<String> get logId =>
+      $composableBuilder(column: $table.logId, builder: (column) => column);
+
+  GeneratedColumn<String> get occurrenceDate => $composableBuilder(
+    column: $table.occurrenceDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get loggedAt =>
+      $composableBuilder(column: $table.loggedAt, builder: (column) => column);
+
+  GeneratedColumn<double> get number =>
+      $composableBuilder(column: $table.number, builder: (column) => column);
+
+  GeneratedColumn<int> get minutes =>
+      $composableBuilder(column: $table.minutes, builder: (column) => column);
+
+  GeneratedColumn<String> get noteId =>
+      $composableBuilder(column: $table.noteId, builder: (column) => column);
+}
+
+class $$LogEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LogEntriesTable,
+          LogEntry,
+          $$LogEntriesTableFilterComposer,
+          $$LogEntriesTableOrderingComposer,
+          $$LogEntriesTableAnnotationComposer,
+          $$LogEntriesTableCreateCompanionBuilder,
+          $$LogEntriesTableUpdateCompanionBuilder,
+          (LogEntry, BaseReferences<_$AppDatabase, $LogEntriesTable, LogEntry>),
+          LogEntry,
+          PrefetchHooks Function()
+        > {
+  $$LogEntriesTableTableManager(_$AppDatabase db, $LogEntriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LogEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LogEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LogEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> spaceId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<String> updatedBy = const Value.absent(),
+                Value<String> hlc = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<String> nodeId = const Value.absent(),
+                Value<String> logId = const Value.absent(),
+                Value<String?> occurrenceDate = const Value.absent(),
+                Value<DateTime> loggedAt = const Value.absent(),
+                Value<double?> number = const Value.absent(),
+                Value<int?> minutes = const Value.absent(),
+                Value<String?> noteId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LogEntriesCompanion(
+                id: id,
+                spaceId: spaceId,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedBy: updatedBy,
+                hlc: hlc,
+                deleted: deleted,
+                nodeId: nodeId,
+                logId: logId,
+                occurrenceDate: occurrenceDate,
+                loggedAt: loggedAt,
+                number: number,
+                minutes: minutes,
+                noteId: noteId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String spaceId,
+                required DateTime createdAt,
+                required String createdBy,
+                required String updatedBy,
+                required String hlc,
+                Value<bool> deleted = const Value.absent(),
+                required String nodeId,
+                required String logId,
+                Value<String?> occurrenceDate = const Value.absent(),
+                required DateTime loggedAt,
+                Value<double?> number = const Value.absent(),
+                Value<int?> minutes = const Value.absent(),
+                Value<String?> noteId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LogEntriesCompanion.insert(
+                id: id,
+                spaceId: spaceId,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedBy: updatedBy,
+                hlc: hlc,
+                deleted: deleted,
+                nodeId: nodeId,
+                logId: logId,
+                occurrenceDate: occurrenceDate,
+                loggedAt: loggedAt,
+                number: number,
+                minutes: minutes,
+                noteId: noteId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LogEntriesTable, LogEntry>(table),
+                  BaseReferences<_$AppDatabase, $LogEntriesTable, LogEntry>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LogEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LogEntriesTable,
+      LogEntry,
+      $$LogEntriesTableFilterComposer,
+      $$LogEntriesTableOrderingComposer,
+      $$LogEntriesTableAnnotationComposer,
+      $$LogEntriesTableCreateCompanionBuilder,
+      $$LogEntriesTableUpdateCompanionBuilder,
+      (LogEntry, BaseReferences<_$AppDatabase, $LogEntriesTable, LogEntry>),
+      LogEntry,
+      PrefetchHooks Function()
+    >;
 typedef $$ChangeLogTableCreateCompanionBuilder = ChangeLogCompanion Function({
   required String opId,
   required String spaceId,
@@ -24911,6 +26398,8 @@ class $AppDatabaseManager {
       $$UserSettingsTableTableManager(_db, _db.userSettings);
   $$CounterTicksTableTableManager get counterTicks =>
       $$CounterTicksTableTableManager(_db, _db.counterTicks);
+  $$LogEntriesTableTableManager get logEntries =>
+      $$LogEntriesTableTableManager(_db, _db.logEntries);
   $$ChangeLogTableTableManager get changeLog =>
       $$ChangeLogTableTableManager(_db, _db.changeLog);
   $$DevicesTableTableManager get devices =>

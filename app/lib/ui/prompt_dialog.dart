@@ -10,6 +10,7 @@ Future<String?> promptText(
   required String title,
   String initial = '',
   String? suffix,
+  String? hint,
   bool number = false,
 }) => showDialog<String>(
   context: context,
@@ -17,6 +18,7 @@ Future<String?> promptText(
     title: title,
     initial: initial,
     suffix: suffix,
+    hint: hint,
     number: number,
   ),
 );
@@ -44,12 +46,14 @@ class _PromptDialog extends StatefulWidget {
     required this.title,
     required this.initial,
     this.suffix,
+    this.hint,
     this.number = false,
   });
 
   final String title;
   final String initial;
   final String? suffix;
+  final String? hint;
   final bool number;
 
   @override
@@ -82,7 +86,10 @@ class _PromptDialogState extends State<_PromptDialog> {
           controller: _controller,
           autofocus: true,
           keyboardType: widget.number ? TextInputType.number : null,
-          decoration: InputDecoration(suffixText: widget.suffix),
+          decoration: InputDecoration(
+            suffixText: widget.suffix,
+            hintText: widget.hint,
+          ),
           onSubmitted: (_) => _submit(),
         ),
       ),

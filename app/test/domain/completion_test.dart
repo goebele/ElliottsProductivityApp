@@ -86,12 +86,18 @@ void main() {
     await nodes.completion.tick(piano);
     await nodes.completion.tick(piano);
     expect((await nodes.get(piano))!.status, NodeStatus.open, reason: 'timer');
+    // Time tracked by hand isn't a run: the timer still waits.
     final start = now.subtract(const Duration(hours: 1));
     await nodes.time.addManual(
       piano,
       start: start,
       end: start.add(const Duration(minutes: 12)),
     );
+    expect((await nodes.get(piano))!.status, NodeStatus.open);
+    // A run that reaches 10 minutes does it.
+    final runStart = now.subtract(const Duration(minutes: 11));
+    await nodes.time.start(piano, now: runStart);
+    expect(await nodes.completion.checkTimer(piano, now: now), isTrue);
     expect((await nodes.get(piano))!.status, NodeStatus.done);
 
     // Un-ticking a box reopens it.

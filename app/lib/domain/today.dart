@@ -509,6 +509,7 @@ class TodayService {
           _db.todayEntries,
           _db.userSettings,
           _db.counterTicks,
+          _db.logEntries,
           _db.timeEntries,
         },
       )

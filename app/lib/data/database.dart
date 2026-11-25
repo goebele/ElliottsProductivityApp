@@ -32,6 +32,7 @@ part 'database.g.dart';
     TodayEntries,
     UserSettings,
     CounterTicks,
+    LogEntries,
     ChangeLog,
     Devices,
     PendingUnknownOps,
@@ -56,7 +57,7 @@ class AppDatabase extends _$AppDatabase {
   /// `dart run drift_dev schema dump lib/data/database.dart drift_schemas/`
   /// and `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`.
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -183,6 +184,20 @@ class AppDatabase extends _$AppDatabase {
         await m.createIndex(linksFrom);
         await m.createTable(pendingUnknownOps);
         await m.addColumn(devices, devices.lastSyncAt);
+      }
+      if (from >= 2 && from < 17) {
+        // v0.24: labels for the timer and counter; logs.
+        await m.addColumn(nodes, nodes.timerLabel);
+        await m.addColumn(nodes, nodes.counterLabel);
+        await m.addColumn(nodes, nodes.logDefs);
+      }
+      if (from < 17) {
+        await m.createTable(logEntries);
+        await m.createIndex(logEntriesNode);
+      }
+      // v0.26: tags passed down to sub-items (v8 creates the table whole).
+      if (from >= 8 && from < 18) {
+        await m.addColumn(nodeTags, nodeTags.passDown);
       }
       if (from == 14) {
         // v0.21: requirements instead of one condition. A counter or timer

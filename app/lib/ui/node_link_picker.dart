@@ -14,11 +14,27 @@ typedef PickedNode = ({String id, String title});
 /// Asks which note or item to link to (§6.3): type to search titles and
 /// text; with nothing typed, recently changed ones are listed. Null if
 /// cancelled.
-Future<PickedNode?> pickNodeLink(BuildContext context) =>
-    showDialog<PickedNode>(context: context, builder: (_) => const _Picker());
+///
+/// [itemsOnly]: no notes (e.g. picking a task). [onNewNote]: offers "New
+/// note" named with what is typed; it makes the note and returns its id
+/// (§6.3.1).
+Future<PickedNode?> pickNodeLink(
+  BuildContext context, {
+  String? title,
+  bool itemsOnly = false,
+  Future<String> Function(String title)? onNewNote,
+}) => showDialog<PickedNode>(
+  context: context,
+  builder: (_) =>
+      _Picker(title: title, itemsOnly: itemsOnly, onNewNote: onNewNote),
+);
 
 class _Picker extends ConsumerStatefulWidget {
-  const _Picker();
+  const _Picker({this.title, this.itemsOnly = false, this.onNewNote});
+
+  final String? title;
+  final bool itemsOnly;
+  final Future<String> Function(String title)? onNewNote;
 
   @override
   ConsumerState<_Picker> createState() => _PickerState();
@@ -55,7 +71,12 @@ class _PickerState extends ConsumerState<_Picker> {
     }
     if (!mounted || text != _query) return;
     setState(() {
-      _results = found;
+      _results = widget.itemsOnly
+          ? [
+              for (final n in found)
+                if (n.type != NodeType.note) n,
+            ]
+          : found;
       _highlight = 0;
     });
   }
@@ -65,11 +86,24 @@ class _PickerState extends ConsumerState<_Picker> {
     title: AppLocalizations.of(context).titleOrUntitled(n.title),
   ));
 
+  bool _creating = false;
+
+  /// Makes a note named with what is typed and links to it.
+  Future<void> _newNote() async {
+    final title = _query.trim();
+    final make = widget.onNewNote;
+    if (make == null || title.isEmpty || _creating) return;
+    _creating = true;
+    final id = await make(title);
+    if (mounted) Navigator.pop(context, (id: id, title: title));
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final canCreate = widget.onNewNote != null && _query.trim().isNotEmpty;
     return AlertDialog(
-      title: Text(l10n.linkToItemTitle),
+      title: Text(widget.title ?? l10n.linkToItemTitle),
       contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       content: SizedBox(
         width: 460,
@@ -84,7 +118,11 @@ class _PickerState extends ConsumerState<_Picker> {
               ),
               onChanged: _search,
               onSubmitted: (_) {
-                if (_results.isNotEmpty) _pick(_results[_highlight]);
+                if (_results.isNotEmpty) {
+                  _pick(_results[_highlight]);
+                } else {
+                  _newNote();
+                }
               },
             ),
             const SizedBox(height: 4),
@@ -100,7 +138,7 @@ class _PickerState extends ConsumerState<_Picker> {
                 ),
               ),
             Expanded(
-              child: _results.isEmpty
+              child: _results.isEmpty && !canCreate
                   ? Center(child: Text(l10n.searchNoResults))
                   : ListView(
                       children: [
@@ -113,6 +151,17 @@ class _PickerState extends ConsumerState<_Picker> {
                       ],
                     ),
             ),
+            // A note that doesn't exist yet: make it, named as typed.
+            if (canCreate) ...[
+              const Divider(height: 1),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.note_add_outlined, size: 20),
+                title: Text(l10n.linkNewNote(_query.trim())),
+                subtitle: _results.isEmpty ? Text(l10n.linkNewNoteEnter) : null,
+                onTap: _newNote,
+              ),
+            ],
           ],
         ),
       ),

@@ -2662,10 +2662,10 @@ abstract class AppLocalizations {
   /// **'Completion condition'**
   String get requirementAdd;
 
-  /// No description provided for @requirementCheckbox.
+  /// Completion condition: one checkbox. Also its text when none is typed.
   ///
   /// In en, this message translates to:
-  /// **'Checkbox'**
+  /// **'Finished'**
   String get requirementCheckbox;
 
   /// No description provided for @requirementCheckboxAsk.
@@ -2677,7 +2677,7 @@ abstract class AppLocalizations {
   /// No description provided for @requirementRemove.
   ///
   /// In en, this message translates to:
-  /// **'Remove requirement'**
+  /// **'Remove'**
   String get requirementRemove;
 
   /// No description provided for @addTaskAndOpen.
@@ -3207,6 +3207,390 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Strikethrough'**
   String get mdStrike;
+
+  /// No description provided for @requirementMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get requirementMenu;
+
+  /// No description provided for @completionLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get completionLog;
+
+  /// No description provided for @labelEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit label'**
+  String get labelEdit;
+
+  /// No description provided for @labelMarkdownHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown works, e.g. [link](https://…)'**
+  String get labelMarkdownHelp;
+
+  /// No description provided for @logNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New log'**
+  String get logNewTitle;
+
+  /// No description provided for @logKindText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get logKindText;
+
+  /// No description provided for @logKindNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Number'**
+  String get logKindNumber;
+
+  /// No description provided for @logKindDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get logKindDuration;
+
+  /// No description provided for @logKindTextHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Each entry is a new note under the task, named with the task and date.'**
+  String get logKindTextHelp;
+
+  /// No description provided for @logKindNumberHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'A number each time, e.g. a weight or a distance.'**
+  String get logKindNumberHelp;
+
+  /// No description provided for @logKindDurationHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'How long, e.g. 25 min or 1h 10m.'**
+  String get logKindDurationHelp;
+
+  /// No description provided for @logLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get logLabel;
+
+  /// No description provided for @logLabelHintText.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Journal'**
+  String get logLabelHintText;
+
+  /// No description provided for @logLabelHintNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Weight (kg)'**
+  String get logLabelHintNumber;
+
+  /// No description provided for @logLabelHintDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Practice'**
+  String get logLabelHintDuration;
+
+  /// No description provided for @logAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get logAdd;
+
+  /// No description provided for @logSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Log'**
+  String get logSubmit;
+
+  /// No description provided for @logWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get logWrite;
+
+  /// No description provided for @logValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get logValue;
+
+  /// No description provided for @logDurationField.
+  ///
+  /// In en, this message translates to:
+  /// **'How long'**
+  String get logDurationField;
+
+  /// No description provided for @logDurationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'25, 1:10 or 1h 10m'**
+  String get logDurationHint;
+
+  /// No description provided for @logBadNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number'**
+  String get logBadNumber;
+
+  /// No description provided for @logBadDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a time, e.g. 25, 1:10 or 1h 10m'**
+  String get logBadDuration;
+
+  /// No description provided for @logWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Logged at'**
+  String get logWhen;
+
+  /// No description provided for @logNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Not logged yet'**
+  String get logNever;
+
+  /// No description provided for @logNoteEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get logNoteEntry;
+
+  /// No description provided for @logLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last: {value} · {when}'**
+  String logLast(String value, String when);
+
+  /// No description provided for @logLastNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Last note: {when}'**
+  String logLastNote(String when);
+
+  /// A text log's note title.
+  ///
+  /// In en, this message translates to:
+  /// **'{task}: {date}'**
+  String logNoteTitle(String task, String date);
+
+  /// No description provided for @logsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs ({count})'**
+  String logsButton(int count);
+
+  /// No description provided for @logsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs · {task}'**
+  String logsTitle(String task);
+
+  /// No description provided for @logsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing logged yet.'**
+  String get logsEmpty;
+
+  /// No description provided for @logEntryDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete entry'**
+  String get logEntryDelete;
+
+  /// No description provided for @logRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed log'**
+  String get logRemoved;
+
+  /// No description provided for @logSummaryNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}} · average {avg} · min {min} · max {max}'**
+  String logSummaryNumber(int count, String avg, String min, String max);
+
+  /// No description provided for @logSummaryDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry} other{{count} entries}} · total {total} · average {avg}'**
+  String logSummaryDuration(int count, String total, String avg);
+
+  /// No description provided for @conditionLogProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Logged {done}/{total}'**
+  String conditionLogProgress(int done, int total);
+
+  /// No description provided for @todayLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Log {label}'**
+  String todayLog(String label);
+
+  /// The current timer run against the target, e.g. 12:40 of 30:00.
+  ///
+  /// In en, this message translates to:
+  /// **'{run} of {target}'**
+  String timerConditionRun(String run, String target);
+
+  /// No description provided for @timerConditionDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done · {target}'**
+  String timerConditionDone(String target);
+
+  /// No description provided for @logEditLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit the last entry'**
+  String get logEditLast;
+
+  /// No description provided for @notesView.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get notesView;
+
+  /// No description provided for @notesSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search notes  (#tag, words)'**
+  String get notesSearchHint;
+
+  /// No description provided for @notesRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent · {count}'**
+  String notesRecent(int count);
+
+  /// No description provided for @notesNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No notes yet. New note makes one that belongs to no task.'**
+  String get notesNone;
+
+  /// No description provided for @notesTagAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Include tags of items above'**
+  String get notesTagAbove;
+
+  /// No description provided for @notesFilterTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get notesFilterTask;
+
+  /// No description provided for @notesUnder.
+  ///
+  /// In en, this message translates to:
+  /// **'Under {task}'**
+  String notesUnder(String task);
+
+  /// No description provided for @notesPickTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Show notes under…'**
+  String get notesPickTask;
+
+  /// No description provided for @notesFilterLoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Loose notes only'**
+  String get notesFilterLoose;
+
+  /// No description provided for @notesLoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Loose note'**
+  String get notesLoose;
+
+  /// No description provided for @noteLinksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Links ({count})'**
+  String noteLinksTitle(int count);
+
+  /// No description provided for @noteLinksNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get noteLinksNotes;
+
+  /// No description provided for @noteLinksItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Items'**
+  String get noteLinksItems;
+
+  /// No description provided for @noteLinksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No links yet. While editing, type [[ to link a note or item.'**
+  String get noteLinksEmpty;
+
+  /// No description provided for @noteLinksShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show links'**
+  String get noteLinksShow;
+
+  /// No description provided for @noteLinksHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide links'**
+  String get noteLinksHide;
+
+  /// No description provided for @linkNewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'New note “{title}”'**
+  String linkNewNote(String title);
+
+  /// No description provided for @linkNewNoteEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Enter to make it and link it'**
+  String get linkNewNoteEnter;
+
+  /// No description provided for @tagMenuSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search #{name}'**
+  String tagMenuSearch(String name);
+
+  /// No description provided for @tagPassDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass down to sub-items'**
+  String get tagPassDown;
+
+  /// No description provided for @tagPassedDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed down to everything below. Right-click to change.'**
+  String get tagPassedDown;
+
+  /// No description provided for @tagFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'#{name} · from {item}'**
+  String tagFrom(String name, String item);
+
+  /// No description provided for @tagInherited.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed down from an item above; change it there'**
+  String get tagInherited;
 }
 
 class _AppLocalizationsDelegate

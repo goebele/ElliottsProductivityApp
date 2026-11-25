@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../data/database.dart';
+import '../domain/logs.dart';
+import '../domain/markdown_format.dart';
 import '../domain/search.dart';
 import '../domain/today.dart';
 import '../l10n/app_localizations.dart';
 import '../providers.dart';
 import 'labels.dart';
+import 'logs_ui.dart';
 import 'peek.dart';
 import 'tags.dart';
 import 'tree_pane.dart';
@@ -352,6 +355,8 @@ class _TodayTaskTile extends ConsumerWidget {
       if (c.counter case final k?)
         l10n.conditionCounterProgress(k.value, k.target),
       if (c.timer case final t?) l10n.conditionTimerProgress(t.value, t.target),
+      if (c.logs case final logs?)
+        l10n.conditionLogProgress(logs.where((l) => l.met).length, logs.length),
     ];
     final icon = undefined
         ? Icons.edit_note
@@ -359,7 +364,39 @@ class _TodayTaskTile extends ConsumerWidget {
         ? Icons.timer_outlined
         : c.counter != null && c.boxes == null
         ? Icons.exposure_plus_1
+        : c.logs != null && c.boxes == null
+        ? Icons.post_add
         : Icons.checklist;
+    // Logs still to submit (this occurrence): a button to log right here.
+    final pending = [
+      if (!item.done)
+        for (final l in c.logs ?? const <LogStatus>[])
+          if (!l.met) l.def,
+    ];
+    Future<void> log(LogDef d) => submitLog(context, ref, n, d, onOpen: onOpen);
+    final Widget? logButton = switch (pending) {
+      [] => null,
+      [final d] => IconButton(
+        tooltip: l10n.todayLog(markdownPlainText(logLabelOf(l10n, d))),
+        icon: Icon(logIcon(d.kind)),
+        onPressed: () => log(d),
+      ),
+      _ => PopupMenuButton<LogDef>(
+        tooltip: l10n.completionLog,
+        icon: const Icon(Icons.post_add),
+        onSelected: log,
+        itemBuilder: (_) => [
+          for (final d in pending)
+            PopupMenuItem(
+              value: d,
+              child: ListTile(
+                leading: Icon(logIcon(d.kind)),
+                title: Text(markdownPlainText(logLabelOf(l10n, d))),
+              ),
+            ),
+        ],
+      ),
+    };
     final progress = undefined ? l10n.todayDefineIt : parts.join(' · ');
     final ancestors = showPath
         ? ref.watch(ancestorsProvider(n.id)).value ?? const []
@@ -402,7 +439,14 @@ class _TodayTaskTile extends ConsumerWidget {
               ? TextStyle(color: theme.colorScheme.tertiary)
               : null,
         ),
-        trailing: trailing,
+        trailing: switch ((logButton, trailing)) {
+          (null, final t) => t,
+          (final b?, null) => b,
+          (final b?, final t?) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [b, t],
+          ),
+        },
         onTap: () => onOpen(n.id),
       ),
     );

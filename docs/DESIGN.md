@@ -1,6 +1,31 @@
 # Elliott's Productivity App — Design Doc
 
-**Status:** Draft v0.23 · **Last updated:** 2026-11-16 · **Owners:** Elliott, Claude
+**Status:** Draft v0.26 · **Last updated:** 2026-11-19 · **Owners:** Elliott, Claude
+
+> **v0.26 (UI polish):** A tag on an item can be **passed down to its
+> sub-items**: right-click its chip (long-press on phones) and tick **Pass
+> down to sub-items**. Every item and note below then has the tag, shown
+> as a faded "#diy · from Paint" chip, and searches, filters, Today,
+> Calendar and the Tags page counts treat them as tagged. Schema v18
+> (`node_tags.pass_down`, §6.14).
+
+> **v0.25 (UI polish):** A **Notes page** (a phone tab; an entry under
+> the tree on wide screens) lists every note, most recent first, with
+> search, a tag filter (the note's own tags, its task's, or above), a
+> task filter (all notes under it) and "Loose notes only". **New note**
+> there makes a **loose note** that belongs to no task; loose notes are
+> top-level notes and no longer show in the tree. A note page shows what
+> it links to in a collapsible **Links** panel, and the link picker can
+> make a **new note** beside the current one (§6.3.1). No schema change.
+
+> **v0.24 (UI polish):** Completion conditions: **Checkbox is now
+> Finished** (a blank one is called "Finished"); the **timer and counter
+> get editable labels**; a new **Log** condition records text, a number or
+> a duration per submission, each stamped with when it was logged.
+> Labels are Markdown (links work). Number and duration logs are reviewed
+> and corrected from **Logs** in the notes panel; a text log is a note
+> named "Task: date". Logs can be submitted from Today. Schema v17
+> (§6.7.1).
 
 > **v0.23 (M7 starts):** The lock-in review (§14.2) is decided as
 > proposed: rows that stand for a pair (tag on item, value on item, link,
@@ -421,7 +446,7 @@ uses it** unless it is `kept` (made or edited on the Tags page) or a
 `favorite`: removing its last use tombstones it, and using the name again
 revives the same row. *(v0.10: `favorite` and `kept` columns, schema v9.
 Since tags are personal, these can stay on the tag row.)*
-**`node_tags`** *(personal)* — `node_id, tag_id, origin (inline | attached)`.
+**`node_tags`** *(personal)* — `node_id, tag_id, origin (inline | attached), pass_down (v18)`.
 Lives in your personal space, even when the node is shared. `inline` rows come from `#name` in the
 node's title or text and are kept in step with it on every save;
 `attached` rows come from the tag picker.
@@ -733,6 +758,39 @@ Example: working on *Test New Feature*, you can reach *Implement Feature*
   at the same time never overwrite each other. A "Convert checkboxes to
   items" action turns pasted checkbox lists into child nodes.
 
+### 6.3.1 Notes page, loose notes and a note's links (v0.25)
+- **Where:** a **Notes** tab on phones (after Calendar), and a **Notes**
+  entry under the tree on wide screens that fills the detail pane.
+- **The list:** every live note, task notes, log notes and loose notes
+  alike, **most recently changed first**. Each row shows the title, where
+  it belongs (the task path, or "Loose note", plus "linked in n places")
+  and the first lines of its text without markup; hover peeks.
+- **Search and filters:** the box takes words and the usual shortcuts
+  (`#tag`, `#tag/*`, `in:`…); with words, best match first, otherwise
+  most recent first. Chips:
+  - **Tag:** a note matches with the tag on **itself or its task** (or an
+    item linking it, D19); **Include tags of items above** widens that to
+    every item above it.
+  - **Task:** pick a task or project to see **its notes and those of
+    everything under it** (shortcut parents count). ✕ clears it.
+  - **Loose notes only.**
+- **Loose notes:** **New note** on this page makes a note with no task.
+  It is stored as a top-level note (no schema change); top-level notes no
+  longer show in the tree, only here. A loose note's page has "← Back to
+  Notes" on wide screens.
+- **A note's links:** on a note page wide enough (900 px or more), a
+  **Links (n)** panel on the right lists what its text links to: notes
+  first, then items. Tap to open (Back returns), hover to peek; the
+  chevron collapses it to a strip with the count, and it stays collapsed
+  until opened again. Narrower, a collapsed **Links (n)** section sits
+  under the text (hidden when there are none).
+- **New note while linking:** in the link picker (`[[` or the toolbar),
+  typing a name that isn't there offers **New note "name"** (Enter takes
+  it when nothing matches). The note is made **beside the current one**:
+  under the same task, or loose if this note is loose; from an item's
+  description, under that item. The link goes in and you stay where you
+  were.
+
 ### 6.4 Attachments and markup
 - **Adding:** take a photo, pick a file, share into the app from another
   Android app, or drag and drop on Windows.
@@ -999,7 +1057,46 @@ Today only lists things you can actually do now.
     `counter_ticks` rows (+1 or −1) summed, so two devices counting at
     once both count.
   - **Timer** (one at most): track a number of minutes, "practice 30 min"
-    (`nodes.timer_minutes`), with ▶.
+    (`nodes.timer_minutes`), with ▶. **One run counts (v0.24):** the row
+    and the timer bar show the current run against the target ("12:40 of
+    30:00"), not everything tracked on the task (the Time row still shows
+    that). A run is a timer started on the task plus its resumes after
+    pauses; stopping early ends it and the next start begins from zero
+    (synced setting `timer.run`). When a run reaches the target the timer
+    **stops by itself** (ended at the moment it got there, with a chime)
+    and the timer is done for the occurrence: a `log_entries` row with
+    `log_id = _timer` records it, so it stays done after the run. The
+    bar shows the timer's label ("Piano · Scales · 12:40 / 30:00").
+  - **Labels (v0.24):** the timer and counter rows show a label ("Timer"
+    and "Counter" until changed; `nodes.timer_label`,
+    `nodes.counter_label`), and each log its own ("Log" until given one).
+    A label is Markdown, so it can hold a link; it wraps when long. Each
+    row's ⋮ has **Edit label** and **Remove**.
+  - **Logs (v0.24, any number):** each records **one** kind of thing:
+    **text**, a **number** ("Weight (kg)") or a **duration** ("1h 10m",
+    typed as `25`, `1:10` or `1h 10m`). Several things to record means
+    several logs. A log is **met once submitted** (per occurrence for a
+    repeating task), so a daily "Weigh in" is done once today's weight is
+    in. Every submission is a `log_entries` row stamped `logged_at` (now,
+    or a date and time picked in the form), so a review sees both how
+    much and when.
+    - **Number / duration:** the row's **Log** button asks for the value
+      and when. The row shows the newest ("Last: 72.5 · 18 Nov 7:30").
+    - **Text:** **Write** makes a note under the task named
+      **"Task: 18 Nov 2026"** and opens it to write in. It's an ordinary
+      note (in the notes panel, searchable); the submission only points
+      at it (`note_id`). It **counts once the note has words**; leaving it
+      empty removes the note and the submission. ✎ beside **Write** opens
+      the newest entry's note again to change it.
+    - **Logs** in the notes panel ("Logs (n)", shown once a task has a
+      number or duration log) lists each log's submissions, newest first,
+      with a summary (entries, average, min, max; or total and average
+      time). Tap one to correct its value or time; 🗑 deletes it (which
+      can reopen the task). A removed log's submissions stay listed as
+      "Removed log".
+    - The definitions are JSON on the task (`nodes.log_defs`:
+      id, kind, label), so a task with logs is in requirements mode like
+      one with a counter.
   - A task with any requirement is in "requirements mode"
     (`nodes.completion = checklist`): its items are its checkboxes, the
     Items list shows the counter and timer rows above them, and the field
@@ -1012,23 +1109,30 @@ Today only lists things you can actually do now.
   - Repeating tasks count per occurrence (counter and timer start again
     each day; boxes use their occurrence completions).
 - **Adding them:** **+ Completion condition** under the Items field
-  (v0.22; was "+ Requirement" in the header) (Checkbox,
-  Counter, Timer; counter and timer ask for the target), shown while the
-  task has no subtasks. Click a counter or timer row's numbers to change
-  the target; its ✕ removes it. Removing the last requirement puts the
-  task back to undecided.
+  (v0.22; was "+ Requirement" in the header) (**Finished** (v0.24, was
+  Checkbox: one line, named "Finished" if nothing is typed), Counter,
+  Timer, **Log**; counter and timer ask for the target, a log for its kind
+  and label), shown while the task has no subtasks. Click a counter or
+  timer row's numbers to change the target; its ⋮ › Remove removes it.
+  Removing the last requirement puts the task back to undecided.
 - **On Today:** a due, repeating, active or picked item brings its
   concrete tasks (itself if it is one). Tasks sharing a parent are
   attached under it in one card: the parent's title, why it's there and
   "1/3 done", then each task with its condition's icon and progress
-  ("Checklist 2/6", "1/4", "10/30 min", or "Define it"). Its ✕ takes the
+  ("Checklist 2/6", "1/4", "10/30 min", "Logged 0/1", or "Define it"). A
+  task with a log still to submit today has a log button (a menu when
+  there are several) that opens the same form, or writes the note. Its ✕
+  takes the
   whole group off for the day; dragging moves the group. Pick one for me
   and left-over picks only offer concrete tasks.
 - **Data:** schema v14 added `nodes.completion`, `nodes.target` and
   `counter_ticks`; **v15** adds `nodes.counter_target` and
   `nodes.timer_minutes` (one of each per task). `completion` now only
   marks requirements mode (`checklist`); `target` is kept unused
-  (additive-only, §7.5).
+  (additive-only, §7.5). **v17** adds `nodes.timer_label`,
+  `nodes.counter_label`, `nodes.log_defs` and the shared, synced
+  `log_entries` table (`node_id`, `log_id`, `occurrence_date`,
+  `logged_at`, `number` or `minutes` or `note_id`).
 
 ### 6.8 Quick-capture inbox (low friction)
 - **Windows:** a global hotkey (default `Ctrl+Alt+Space`) opens a small
@@ -1259,8 +1363,22 @@ is drawn, and you can always drill into a child.
 - **Inline `#tags` in shared text:** the title and text are shared, so the
   words are visible to every member; whether they also become tags for the
   others is open question Q-M.
-- Tags are **explicit** (shown only where you put them). Search can add
-  "include children".
+- Tags are **explicit** (shown only where you put them) unless passed
+  down (below). Search can add "include children".
+- **Passing a tag down (v0.26):** right-click a tag chip on an item (long-
+  press on phones) for a menu: **Search #name**, **Pass down to
+  sub-items** (a tick) and **Remove** (picker tags only). A passed-down tag
+  has a small ↓ on its chip.
+  - Every item below, at any depth and through shortcut parents, has the
+    tag: after its own tags, a faded **#name · from {item}** chip (the
+    nearest item passing it down; hover peeks, tap opens it). It can't be
+    removed there; turn it off on the item that passes it down. Notes
+    below get it too.
+  - It counts **everywhere**: `#name` search (no `/*` needed), the Tag
+    filter chips, the Notes page, Today's picker, Calendar filters and the
+    Tags page counts.
+  - Stored as `node_tags.pass_down` (synced like any field). An inline tag
+    can be passed down too; it stops if the `#name` leaves the text.
 - **Inline rules (v0.9):** `#` then a letter starts a tag (letters, digits,
   `_`, `-`), so `#1` and `# Heading` aren't tags. Code spans and blocks are
   skipped, and so is a `#` right after a letter, digit, `/`, `(` or `&`

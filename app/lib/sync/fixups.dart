@@ -151,6 +151,7 @@ class SyncFixups {
               nodeId: Value(use.nodeId),
               tagId: Value(keep.id),
               origin: Value(use.origin),
+              passDown: Value(use.passDown),
               deleted: const Value(false),
             ),
           );

@@ -6,8 +6,11 @@ import '../domain/inline_tags.dart';
 import '../domain/tag_repository.dart';
 import '../l10n/app_localizations.dart';
 import '../providers.dart';
+import 'labels.dart';
+import 'peek.dart';
 import 'property_rows.dart';
 import 'search_pane.dart';
+import 'tree_pane.dart' show OpenNode;
 import 'values.dart' show valueColors;
 
 /// Tags (DESIGN.md §6.14): the chips on an item and the tag picker.
@@ -42,8 +45,19 @@ final nodeTagsProvider = StreamProvider.family<List<NodeTagEntry>, String>((
   yield* repo.tags.watchOf(nodeId);
 });
 
+/// Tags passed down to [nodeId] from items above (§6.14).
+final inheritedTagsProvider = StreamProvider.family<List<InheritedTag>, String>(
+  (ref, nodeId) async* {
+    final repo = await ref.watch(nodeRepositoryProvider.future);
+    yield* repo.tags.watchInherited(nodeId);
+  },
+);
+
 /// "#travel #weekend [+ Tag]". Clicking a tag searches for it. Tags from
-/// the item's text have no ✕: edit the text to remove them.
+/// the item's text have no ✕: edit the text to remove them. Right-click
+/// (long-press on phones) for a menu: search, pass down to sub-items,
+/// remove. Tags passed down from above follow, faded, with where they
+/// come from (§6.14).
 class TagChips extends ConsumerWidget {
   const TagChips({
     super.key,
@@ -51,9 +65,13 @@ class TagChips extends ConsumerWidget {
     this.showChips = true,
     this.showAdd = true,
     this.addAsIcon = false,
+    this.onOpen,
   });
 
   final Node node;
+
+  /// Opens the item an inherited tag comes from (searches without it).
+  final OpenNode? onOpen;
 
   /// The task page's Tags row: a small + instead of "+ Tag".
   final bool addAsIcon;
@@ -67,28 +85,118 @@ class TagChips extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final tags = ref.watch(nodeTagsProvider(node.id)).value ?? const [];
+    final inherited = showChips
+        ? ref.watch(inheritedTagsProvider(node.id)).value ?? const []
+        : const <InheritedTag>[];
+    void search(Tag tag) =>
+        ref.read(searchTextProvider.notifier).set('#${tag.name}');
+    Future<void> remove(Tag tag) async =>
+        (await ref.read(nodeRepositoryProvider.future)).tags
+            .remove(node.id, tag.id);
+
+    Future<void> menu(NodeTagEntry t, Offset at) async {
+      final overlay =
+          Overlay.of(context).context.findRenderObject()! as RenderBox;
+      final picked = await showMenu<String>(
+        context: context,
+        position: RelativeRect.fromRect(
+          at & const Size(1, 1),
+          Offset.zero & overlay.size,
+        ),
+        items: [
+          PopupMenuItem(
+            value: 'search',
+            child: Text(l10n.tagMenuSearch(t.tag.name)),
+          ),
+          CheckedPopupMenuItem(
+            value: 'pass',
+            checked: t.passDown,
+            child: Text(l10n.tagPassDown),
+          ),
+          if (!t.inline)
+            PopupMenuItem(value: 'remove', child: Text(l10n.tagRemove)),
+        ],
+      );
+      switch (picked) {
+        case 'search':
+          search(t.tag);
+        case 'pass':
+          await (await ref.read(nodeRepositoryProvider.future)).tags
+              .setPassDown(node.id, t.tag.id, !t.passDown);
+        case 'remove':
+          await remove(t.tag);
+      }
+    }
+
     return Wrap(
       spacing: 6,
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         for (final t in showChips ? tags : const <NodeTagEntry>[])
-          HoverDeleteChip(
-            builder: (x) => InputChip(
-              visualDensity: VisualDensity.compact,
-              avatar: tagDot(t.tag),
-              label: Text('#${t.tag.name}'),
-              tooltip: t.inline ? l10n.tagFromText : l10n.tagSearch,
-              onPressed: () =>
-                  ref.read(searchTextProvider.notifier).set('#${t.tag.name}'),
-              deleteIcon: x,
-              deleteButtonTooltipMessage: l10n.tagRemove,
-              onDeleted: t.inline
-                  ? null
-                  : () async =>
-                        (await ref.read(nodeRepositoryProvider.future)).tags
-                            .remove(node.id, t.tag.id),
+          GestureDetector(
+            onSecondaryTapUp: (d) => menu(t, d.globalPosition),
+            onLongPressStart: (d) => menu(t, d.globalPosition),
+            child: HoverDeleteChip(
+              builder: (x) => InputChip(
+                visualDensity: VisualDensity.compact,
+                avatar: tagDot(t.tag),
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('#${t.tag.name}'),
+                    // Passed down to everything below.
+                    if (t.passDown) ...[
+                      const SizedBox(width: 2),
+                      const Icon(Icons.south, size: 14),
+                    ],
+                  ],
+                ),
+                tooltip: t.passDown
+                    ? l10n.tagPassedDown
+                    : t.inline
+                    ? l10n.tagFromText
+                    : l10n.tagSearch,
+                onPressed: () => search(t.tag),
+                deleteIcon: x,
+                deleteButtonTooltipMessage: l10n.tagRemove,
+                onDeleted: t.inline ? null : () => remove(t.tag),
+              ),
             ),
+          ),
+        // From an item above: faded; it's changed there (§6.14).
+        for (final t in inherited)
+          Opacity(
+            opacity: 0.65,
+            child: onOpen == null
+                ? ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    avatar: tagDot(t.tag),
+                    label: Text(
+                      l10n.tagFrom(
+                        t.tag.name,
+                        l10n.titleOrUntitled(t.from.title),
+                      ),
+                    ),
+                    tooltip: l10n.tagInherited,
+                    onPressed: () => search(t.tag),
+                  )
+                : PeekTarget(
+                    nodeId: t.from.id,
+                    onOpen: onOpen!,
+                    child: ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      avatar: tagDot(t.tag),
+                      label: Text(
+                        l10n.tagFrom(
+                          t.tag.name,
+                          l10n.titleOrUntitled(t.from.title),
+                        ),
+                      ),
+                      tooltip: l10n.tagInherited,
+                      onPressed: () => onOpen!(t.from.id),
+                    ),
+                  ),
           ),
         if (showAdd && addAsIcon)
           RowAddButton(

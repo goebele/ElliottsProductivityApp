@@ -15,6 +15,7 @@ import 'today_page.dart';
 import '../platform/timer_platform.dart';
 import 'files.dart';
 import 'node_detail.dart';
+import 'notes_page.dart';
 import 'peek.dart';
 import 'removal.dart';
 import 'search_pane.dart';
@@ -256,6 +257,8 @@ class _WideLayout extends ConsumerWidget {
                     child:
                         sidePage == SidePage.calendarPage && attachment == null
                         ? CalendarPage(onOpen: open)
+                        : sidePage == SidePage.notesPage && attachment == null
+                        ? NotesPage(onOpen: open)
                         : sidePage == SidePage.reviewPage && attachment == null
                         ? ReviewPage(onOpen: open)
                         : attachment != null
@@ -370,7 +373,7 @@ class _Pane extends StatelessWidget {
   );
 }
 
-/// Phones: Today, the tree and the calendar as tabs (Today first); items
+/// Phones: Today, the tree, the calendar and notes as tabs; items
 /// and other pages open full screen on top.
 class _NarrowLayout extends StatefulWidget {
   const _NarrowLayout();
@@ -389,11 +392,13 @@ class _NarrowLayoutState extends State<_NarrowLayout> {
     final body = switch (_tab) {
       0 => TodayPage(onOpen: open),
       2 => CalendarPage(onOpen: open),
+      3 => NotesPage(onOpen: open),
       _ => TreePane(
         onOpen: open,
         onOpenPage: (page) => switch (page) {
           SidePage.todayPage => setState(() => _tab = 0),
           SidePage.calendarPage => setState(() => _tab = 2),
+          SidePage.notesPage => setState(() => _tab = 3),
           _ => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (context) => Scaffold(
@@ -459,6 +464,11 @@ class _NarrowLayoutState extends State<_NarrowLayout> {
                     icon: const Icon(Icons.calendar_month_outlined),
                     selectedIcon: const Icon(Icons.calendar_month),
                     label: l10n.calendarView,
+                  ),
+                  NavigationDestination(
+                    icon: const Icon(Icons.sticky_note_2_outlined),
+                    selectedIcon: const Icon(Icons.sticky_note_2),
+                    label: l10n.notesView,
                   ),
                 ],
               ),

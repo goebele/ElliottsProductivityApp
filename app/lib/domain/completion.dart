@@ -3,11 +3,15 @@ import 'package:drift/drift.dart';
 import '../data/database.dart';
 import '../sync/change_writer.dart';
 import 'ids.dart';
+import 'logs.dart';
 import 'node_repository.dart';
-import 'time_tracking.dart';
 
 /// A count against a target: ticked boxes, a counter, or minutes tracked.
 typedef Tally = ({int value, int target});
+
+/// The log id a timer's completions are recorded under (§6.7.1, v0.24):
+/// one entry, per occurrence, when a run reaches the target.
+const timerLogId = '_timer';
 
 /// Where a task stands against its requirements (§6.7.1): its checkboxes,
 /// its counter and its timer, each only if it has one.
@@ -16,6 +20,7 @@ class RequirementsState {
     this.boxes,
     this.counter,
     this.timer,
+    this.logs,
     required this.done,
     this.occurrence,
   });
@@ -26,8 +31,12 @@ class RequirementsState {
   /// The counter, if it has one.
   final Tally? counter;
 
-  /// Minutes tracked against the timer's minutes, if it has one.
+  /// The current run's minutes against the timer's minutes, if it has one
+  /// (the target, once a run has reached it this occurrence).
   final Tally? timer;
+
+  /// Its logs, if it has any.
+  final List<LogStatus>? logs;
 
   final bool done;
 
@@ -35,14 +44,16 @@ class RequirementsState {
   final String? occurrence;
 
   /// No requirements yet: the task is to define it.
-  bool get undefined => boxes == null && counter == null && timer == null;
+  bool get undefined =>
+      boxes == null && counter == null && timer == null && logs == null;
 
   /// Every requirement it has is met (and it has at least one).
   bool get met =>
       !undefined &&
       (boxes == null || (boxes!.target > 0 && boxes!.value >= boxes!.target)) &&
       (counter == null || counter!.value >= counter!.target) &&
-      (timer == null || timer!.value >= timer!.target);
+      (timer == null || timer!.value >= timer!.target) &&
+      (logs == null || logs!.every((l) => l.met));
 }
 
 /// Requirements (§6.7.1): what has to happen for a task to be done —
@@ -63,7 +74,14 @@ class CompletionService {
   static bool hasRequirements(Node node) =>
       node.completion == CompletionKind.checklist ||
       node.counterTarget != null ||
-      node.timerMinutes != null;
+      node.timerMinutes != null ||
+      node.logDefs != null;
+
+  /// Has a counter, timer or log (anything but checkboxes).
+  static bool _hasOthers(Node node) =>
+      node.counterTarget != null ||
+      node.timerMinutes != null ||
+      logDefsOf(node).isNotEmpty;
 
   /// Adds a checkbox to [nodeId] (a child item) and makes its items count
   /// as checkboxes. Returns the new item's id.
@@ -98,6 +116,217 @@ class CompletionService {
     await evaluate(nodeId);
   }
 
+  /// The timer's or counter's label (Markdown); empty for the default.
+  Future<void> setTimerLabel(String nodeId, String label) =>
+      _nodes.update(nodeId, NodesCompanion(timerLabel: Value(_orNull(label))));
+
+  Future<void> setCounterLabel(String nodeId, String label) => _nodes.update(
+    nodeId,
+    NodesCompanion(counterLabel: Value(_orNull(label))),
+  );
+
+  static String? _orNull(String s) => s.trim().isEmpty ? null : s.trim();
+
+  // ------------------------------------------------------------------ logs
+
+  /// Adds a log of [kind] to [nodeId]. Returns its id.
+  Future<String> addLog(String nodeId, LogKind kind, String label) async {
+    await _checkNoTasks(nodeId);
+    final node = await _nodes.get(nodeId);
+    if (node == null) throw StateError('No item $nodeId');
+    final def = LogDef(id: newId(), kind: kind, label: label.trim());
+    await _setLogs(nodeId, [...logDefsOf(node), def]);
+    await _markBoxes(nodeId);
+    await evaluate(nodeId);
+    return def.id;
+  }
+
+  Future<void> setLogLabel(String nodeId, String logId, String label) async {
+    final node = await _nodes.get(nodeId);
+    if (node == null) return;
+    await _setLogs(nodeId, [
+      for (final d in logDefsOf(node))
+        d.id == logId ? d.copyWith(label: label.trim()) : d,
+    ]);
+  }
+
+  /// Removes a log (its submissions stay, for the record).
+  Future<void> removeLog(String nodeId, String logId) async {
+    final node = await _nodes.get(nodeId);
+    if (node == null) return;
+    await _setLogs(nodeId, [
+      for (final d in logDefsOf(node))
+        if (d.id != logId) d,
+    ]);
+    await _markBoxes(nodeId);
+    await evaluate(nodeId);
+  }
+
+  Future<void> _setLogs(String nodeId, List<LogDef> defs) => _nodes.update(
+    nodeId,
+    NodesCompanion(logDefs: Value(encodeLogDefs(defs))),
+  );
+
+  /// Records a submission to [logId]: a [number] or [minutes], logged
+  /// [at] (now by default), for the occurrence of [today]. Returns its id.
+  Future<String> submitLog(
+    String nodeId,
+    String logId, {
+    double? number,
+    int? minutes,
+    String? noteId,
+    DateTime? at,
+    DateTime? today,
+  }) async {
+    final node = await _nodes.get(nodeId);
+    if (node == null) throw StateError('No item $nodeId');
+    final day = today ?? DateTime.now();
+    final occ = await _nodes.occurrenceStatus(nodeId, today: day);
+    final id = newId();
+    await _writer.insert(
+      _db.logEntries,
+      LogEntriesCompanion(
+        id: Value(id),
+        spaceId: Value(node.spaceId),
+        nodeId: Value(nodeId),
+        logId: Value(logId),
+        occurrenceDate: Value(
+          occ?.period == null ? null : dateKey(occ!.period!),
+        ),
+        loggedAt: Value((at ?? DateTime.now()).toUtc()),
+        number: Value(number),
+        minutes: Value(minutes),
+        noteId: Value(noteId),
+        deleted: const Value(false),
+      ),
+    );
+    await evaluate(nodeId, today: today);
+    return id;
+  }
+
+  /// A text log: a new note under [nodeId] called [title] (the caller
+  /// formats "Task: 18 Nov 2026"), counted as a submission. Returns the
+  /// note's id, to open it for writing.
+  Future<String> writeTextLog(
+    String nodeId,
+    String logId, {
+    required String title,
+    DateTime? today,
+  }) async {
+    final noteId = await _nodes.create(
+      title: title,
+      type: NodeType.note,
+      parentId: nodeId,
+    );
+    await submitLog(nodeId, logId, noteId: noteId, today: today);
+    return noteId;
+  }
+
+  Future<bool> _hasText(String noteId) async {
+    final n = await _nodes.get(noteId);
+    return n != null &&
+        !n.deleted &&
+        n.lifecycle == Lifecycle.live &&
+        n.bodyMd.trim().isNotEmpty;
+  }
+
+  /// A text log's note left without any words: it doesn't count, so it
+  /// goes (note to Trash, submission deleted). Returns whether it did.
+  Future<bool> dropEmptyTextLog(String noteId) async {
+    final entry =
+        await (_db.select(_db.logEntries)
+              ..where((t) => t.noteId.equals(noteId) & t.deleted.equals(false)))
+            .getSingleOrNull();
+    if (entry == null || await _hasText(noteId)) return false;
+    await _writer.update(
+      _db.logEntries,
+      entry.id,
+      const LogEntriesCompanion(deleted: Value(true)),
+    );
+    await _nodes.trash(noteId);
+    await evaluate(entry.nodeId);
+    return true;
+  }
+
+  /// Seconds in [nodeId]'s current timer run, up to [now].
+  Future<int> _runSeconds(String nodeId, {DateTime? now}) async {
+    final p = await _nodes.time.runParts(nodeId);
+    final open = p.openSince == null
+        ? 0
+        : (now ?? DateTime.now()).toUtc().difference(p.openSince!).inSeconds;
+    return p.closedSeconds + (open < 0 ? 0 : open);
+  }
+
+  /// When [nodeId]'s current run has reached its timer's target: stops the
+  /// timer (at the moment it got there) and records the timer as done for
+  /// this occurrence. Called while a timer runs. Returns whether it did.
+  Future<bool> checkTimer(String nodeId, {DateTime? now}) async {
+    final node = await _nodes.get(nodeId);
+    final minutes = node?.timerMinutes;
+    if (node == null || minutes == null) return false;
+    final at = (now ?? DateTime.now()).toUtc();
+    final seconds = await _runSeconds(nodeId, now: at);
+    if (seconds < minutes * 60) return false;
+    final occ = await _nodes.occurrenceStatus(nodeId, today: at.toLocal());
+    final key = occ?.period == null ? null : dateKey(occ!.period!);
+    final done = (await logEntries(nodeId))
+        .any((e) => e.logId == timerLogId && e.occurrenceDate == key);
+    final reached = at.subtract(Duration(seconds: seconds - minutes * 60));
+    final r = await _nodes.time.running();
+    if (r?.nodeId == nodeId) {
+      await _nodes.time.stop(now: reached.isAfter(r!.startedAt) ? reached : at);
+    }
+    await _nodes.time.clearPaused();
+    if (!done) {
+      await submitLog(
+        nodeId,
+        timerLogId,
+        minutes: minutes,
+        at: reached,
+        today: at.toLocal(),
+      );
+    }
+    return true;
+  }
+
+  /// Corrects a submission: its value or when it was logged.
+  Future<void> editLogEntry(
+    String entryId, {
+    double? number,
+    int? minutes,
+    DateTime? at,
+  }) async {
+    await _writer.update(
+      _db.logEntries,
+      entryId,
+      LogEntriesCompanion(
+        number: number == null ? const Value.absent() : Value(number),
+        minutes: minutes == null ? const Value.absent() : Value(minutes),
+        loggedAt: at == null ? const Value.absent() : Value(at.toUtc()),
+      ),
+    );
+  }
+
+  Future<void> deleteLogEntry(String entryId) async {
+    final e = await (_db.select(
+      _db.logEntries,
+    )..where((t) => t.id.equals(entryId))).getSingleOrNull();
+    if (e == null) return;
+    await _writer.update(
+      _db.logEntries,
+      entryId,
+      const LogEntriesCompanion(deleted: Value(true)),
+    );
+    await evaluate(e.nodeId);
+  }
+
+  /// Every live submission to [nodeId]'s logs, newest first.
+  Future<List<LogEntry>> logEntries(String nodeId) =>
+      (_db.select(_db.logEntries)
+            ..where((t) => t.nodeId.equals(nodeId) & t.deleted.equals(false))
+            ..orderBy([(t) => OrderingTerm.desc(t.loggedAt)]))
+          .get();
+
   /// A completion condition and tasks under it are exclusive (§6.7.1); a
   /// checkbox line can't have one either.
   Future<void> _checkNoTasks(String nodeId) async {
@@ -117,8 +346,7 @@ class CompletionService {
     final node = await _nodes.get(nodeId);
     if (node == null) return;
     final boxes = (await _nodes.children(nodeId)).any((c) => c.type.isItem);
-    final wants =
-        node.counterTarget != null || node.timerMinutes != null || boxes;
+    final wants = _hasOthers(node) || boxes;
     final kind = wants ? CompletionKind.checklist : null;
     if (node.completion != kind) {
       await _nodes.update(nodeId, NodesCompanion(completion: Value(kind)));
@@ -181,8 +409,7 @@ class CompletionService {
         for (final c in await _nodes.children(nodeId))
           if (c.type.isItem) c,
       ];
-      if (items.isNotEmpty ||
-          (node.counterTarget == null && node.timerMinutes == null)) {
+      if (items.isNotEmpty || !_hasOthers(node)) {
         var ticked = 0;
         for (final b in items) {
           final o = await _nodes.occurrenceStatus(b.id, today: day);
@@ -195,22 +422,42 @@ class CompletionService {
         ? null
         : (value: await _count(nodeId, key), target: node.counterTarget!);
     Tally? timer;
+    final entries = await logEntries(nodeId);
     if (node.timerMinutes case final minutes?) {
-      // A repeat counts time since its occurrence began.
-      final since = period == null
-          ? DateTime.utc(2000)
-          : DateTime(period.year, period.month, period.day).toUtc();
-      final until = DateTime.now().toUtc().add(const Duration(days: 1));
-      var tracked = 0;
-      for (final e in await _nodes.time.of(nodeId)) {
-        tracked += overlapSeconds(e, since, until) ~/ 60;
+      // One run counts (v0.24): met once a run reached the target this
+      // occurrence; until then, the current run's minutes.
+      final done = entries.any(
+        (e) => e.logId == timerLogId && e.occurrenceDate == key,
+      );
+      timer = (
+        value: done ? minutes : await _runSeconds(nodeId) ~/ 60,
+        target: minutes,
+      );
+    }
+    List<LogStatus>? logs;
+    final defs = logDefsOf(node);
+    if (defs.isNotEmpty) {
+      // A text log counts once its note has words in it.
+      final counted = <LogEntry>[];
+      for (final e in entries) {
+        if (e.noteId == null || await _hasText(e.noteId!)) counted.add(e);
       }
-      timer = (value: tracked, target: minutes);
+      logs = [
+        for (final d in defs)
+          LogStatus(
+            def: d,
+            count: counted
+                .where((e) => e.logId == d.id && e.occurrenceDate == key)
+                .length,
+            last: counted.where((e) => e.logId == d.id).firstOrNull,
+          ),
+      ];
     }
     final partial = RequirementsState(
       boxes: boxes,
       counter: counter,
       timer: timer,
+      logs: logs,
       done: false,
       occurrence: key,
     );
@@ -218,6 +465,7 @@ class CompletionService {
       boxes: boxes,
       counter: counter,
       timer: timer,
+      logs: logs,
       done: explicit || partial.met,
       occurrence: key,
     );

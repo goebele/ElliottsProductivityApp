@@ -117,6 +117,12 @@ class TreePane extends ConsumerWidget {
         ),
         ListTile(
           dense: true,
+          leading: const Icon(Icons.sticky_note_2_outlined, size: 20),
+          title: Text(l10n.notesView),
+          onTap: () => onOpenPage(SidePage.notesPage),
+        ),
+        ListTile(
+          dense: true,
           leading: const Icon(Icons.insights_outlined, size: 20),
           title: Text(l10n.reviewView),
           onTap: () => onOpenPage(SidePage.reviewPage),

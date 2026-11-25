@@ -1381,9 +1381,9 @@
   "completionCounterAsk": "Count to",
   "completionTimerAsk": "Time to spend",
   "requirementAdd": "Completion condition",
-  "requirementCheckbox": "Checkbox",
+  "requirementCheckbox": "Finished",
   "requirementCheckboxAsk": "Checkbox",
-  "requirementRemove": "Remove requirement",
+  "requirementRemove": "Remove",
   "addTaskAndOpen": "New task under this, and open it",
   "titleFirst": "Give it a title to continue",
   "@titleFirst": {
@@ -1782,5 +1782,223 @@
   "settingsLogHelpDesktop": "Startup, errors and sync problems on this device. Opens the file.",
   "settingsLogHelpPhone": "Startup, errors and sync problems on this device. Copies the latest lines.",
   "settingsLogCopied": "Log copied",
-  "mdStrike": "Strikethrough"
+  "mdStrike": "Strikethrough",
+  "@requirementCheckbox": {
+    "description": "Completion condition: one checkbox. Also its text when none is typed."
+  },
+  "requirementMenu": "More",
+  "completionLog": "Log",
+  "labelEdit": "Edit label",
+  "labelMarkdownHelp": "Markdown works, e.g. [link](https://…)",
+  "logNewTitle": "New log",
+  "logKindText": "Text",
+  "logKindNumber": "Number",
+  "logKindDuration": "Time",
+  "logKindTextHelp": "Each entry is a new note under the task, named with the task and date.",
+  "logKindNumberHelp": "A number each time, e.g. a weight or a distance.",
+  "logKindDurationHelp": "How long, e.g. 25 min or 1h 10m.",
+  "logLabel": "Label",
+  "logLabelHintText": "e.g. Journal",
+  "logLabelHintNumber": "e.g. Weight (kg)",
+  "logLabelHintDuration": "e.g. Practice",
+  "logAdd": "Add",
+  "logSubmit": "Log",
+  "logWrite": "Write",
+  "logValue": "Value",
+  "logDurationField": "How long",
+  "logDurationHint": "25, 1:10 or 1h 10m",
+  "logBadNumber": "Enter a number",
+  "logBadDuration": "Enter a time, e.g. 25, 1:10 or 1h 10m",
+  "logWhen": "Logged at",
+  "logNever": "Not logged yet",
+  "logNoteEntry": "Note",
+  "logLast": "Last: {value} · {when}",
+  "@logLast": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "logLastNote": "Last note: {when}",
+  "@logLastNote": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "logNoteTitle": "{task}: {date}",
+  "@logNoteTitle": {
+    "description": "A text log's note title.",
+    "placeholders": {
+      "task": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "logsButton": "Logs ({count})",
+  "@logsButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logsTitle": "Logs · {task}",
+  "@logsTitle": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  },
+  "logsEmpty": "Nothing logged yet.",
+  "logEntryDelete": "Delete entry",
+  "logRemoved": "Removed log",
+  "logSummaryNumber": "{count, plural, =1{1 entry} other{{count} entries}} · average {avg} · min {min} · max {max}",
+  "@logSummaryNumber": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "logSummaryDuration": "{count, plural, =1{1 entry} other{{count} entries}} · total {total} · average {avg}",
+  "@logSummaryDuration": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "String"
+      },
+      "avg": {
+        "type": "String"
+      }
+    }
+  },
+  "conditionLogProgress": "Logged {done}/{total}",
+  "@conditionLogProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "todayLog": "Log {label}",
+  "@todayLog": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "timerConditionRun": "{run} of {target}",
+  "@timerConditionRun": {
+    "description": "The current timer run against the target, e.g. 12:40 of 30:00.",
+    "placeholders": {
+      "run": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "timerConditionDone": "Done · {target}",
+  "@timerConditionDone": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "logEditLast": "Edit the last entry",
+  "notesView": "Notes",
+  "notesSearchHint": "Search notes  (#tag, words)",
+  "notesRecent": "Recent · {count}",
+  "@notesRecent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notesNone": "No notes yet. New note makes one that belongs to no task.",
+  "notesTagAbove": "Include tags of items above",
+  "notesFilterTask": "Task",
+  "notesUnder": "Under {task}",
+  "@notesUnder": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  },
+  "notesPickTask": "Show notes under…",
+  "notesFilterLoose": "Loose notes only",
+  "notesLoose": "Loose note",
+  "noteLinksTitle": "Links ({count})",
+  "@noteLinksTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noteLinksNotes": "Notes",
+  "noteLinksItems": "Items",
+  "noteLinksEmpty": "No links yet. While editing, type [[ to link a note or item.",
+  "noteLinksShow": "Show links",
+  "noteLinksHide": "Hide links",
+  "linkNewNote": "New note “{title}”",
+  "@linkNewNote": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "linkNewNoteEnter": "Press Enter to make it and link it",
+  "tagMenuSearch": "Search #{name}",
+  "@tagMenuSearch": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tagPassDown": "Pass down to sub-items",
+  "tagPassedDown": "Passed down to everything below. Right-click to change.",
+  "tagFrom": "#{name} · from {item}",
+  "@tagFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "tagInherited": "Passed down from an item above; change it there"
 }

@@ -141,6 +141,51 @@ class TimeRepository {
   /// device shows as paused on the others, and either can resume it.
   static const pausedKey = 'timer.paused';
 
+  /// The current run (synced): `{"nodeId", "since"}`. A run is a timer
+  /// started on an item plus its resumes after pauses; it's over once the
+  /// timer is stopped (nothing running or paused on that item).
+  static const runKey = 'timer.run';
+
+  /// The item and start of the current run, if one is going (running or
+  /// paused).
+  Future<({String nodeId, DateTime since})?> currentRun() async {
+    final json = await _nodes.settings.get(runKey);
+    if (json == null) return null;
+    try {
+      final m = jsonDecode(json) as Map;
+      final nodeId = m['nodeId'] as String;
+      final since = DateTime.parse(m['since'] as String).toUtc();
+      final r = await running();
+      final going =
+          r?.nodeId == nodeId || (r == null && await pausedNodeId() == nodeId);
+      return going ? (nodeId: nodeId, since: since) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [nodeId]'s current run: seconds in its finished entries, and when its
+  /// running entry started (null if paused or no run).
+  Future<({int closedSeconds, DateTime? openSince})> runParts(
+    String nodeId,
+  ) async {
+    final run = await currentRun();
+    if (run == null || run.nodeId != nodeId) {
+      return (closedSeconds: 0, openSince: null);
+    }
+    var closed = 0;
+    DateTime? open;
+    for (final e in await of(nodeId)) {
+      if (e.startedAt.isBefore(run.since)) continue;
+      if (e.endedAt == null) {
+        open = e.startedAt;
+      } else {
+        closed += e.endedAt!.difference(e.startedAt).inSeconds;
+      }
+    }
+    return (closedSeconds: closed, openSince: open);
+  }
+
   Stream<String?> watchPaused() => _nodes.settings
       .watch(pausedKey)
       .map((json) => json == null ? null : _pausedNode(json));
@@ -170,7 +215,7 @@ class TimeRepository {
   /// Starts the paused timer again, if there is one.
   Future<void> resume() async {
     final id = await pausedNodeId();
-    if (id != null) await start(id);
+    if (id != null) await start(id, keepRun: true);
   }
 
   /// Forgets the paused timer (stop, or a break).
@@ -188,9 +233,17 @@ class TimeRepository {
     String nodeId, {
     int? focusMinutes,
     DateTime? now,
+    bool keepRun = false,
   }) async {
     final at = (now ?? DateTime.now()).toUtc();
     await stop(now: at);
+    // A fresh start begins a new run; resuming continues the paused one.
+    if (!keepRun) {
+      await _nodes.settings.set(
+        runKey,
+        jsonEncode({'nodeId': nodeId, 'since': at.toIso8601String()}),
+      );
+    }
     // A new timer replaces any paused one.
     if (await pausedNodeId() != null) await clearPaused();
     final id = newId();

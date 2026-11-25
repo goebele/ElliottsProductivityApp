@@ -200,10 +200,14 @@ void main() {
 
     expect((await nodes.children(trip)).map((n) => n.title), ['Book hotel']);
     expect((await nodes.notes(trip)).map((n) => n.title), ['Ideas']);
-    // No notes column at the top level, so top-level notes stay visible.
-    expect((await nodes.children(null)).map((n) => n.id), contains(topNote));
+    // Top-level notes are loose notes: on the Notes page, not in the tree.
+    expect(
+      (await nodes.children(null)).map((n) => n.id),
+      isNot(contains(topNote)),
+    );
 
     final counts = await nodes.watchChildrenWithCounts(null).first;
+    expect(counts.map((c) => c.node.id), isNot(contains(topNote)));
     final tripRow = counts.singleWhere((c) => c.node.id == trip);
     expect(tripRow.childCount, 1);
     expect(tripRow.noteCount, 1);

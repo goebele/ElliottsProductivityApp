@@ -145,8 +145,32 @@ class _DetailState extends ConsumerState<_Detail> {
     }
   }
 
+  /// The note's words when it was left (the editor is gone by dispose).
+  String? _bodyAtLeave;
+
+  @override
+  void deactivate() {
+    if (widget.node.type == NodeType.note) {
+      _bodyAtLeave =
+          _noteEditor.currentState?.text ?? _savedNote ?? widget.node.bodyMd;
+    }
+    super.deactivate();
+  }
+
+  /// A text log's note left empty doesn't count as an entry (§6.7.1).
+  Future<void> _dropEmptyLog() async {
+    try {
+      final repo = await _repoFuture!;
+      await repo.completion.dropEmptyTextLog(widget.node.id);
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
+    if (widget.node.type == NodeType.note &&
+        (_bodyAtLeave ?? widget.node.bodyMd).trim().isEmpty) {
+      unawaited(_dropEmptyLog());
+    }
     if (_titleController.text.trim().isEmpty) unawaited(_dropIfBlank());
     _titleController.removeListener(_titleChanged);
     super.dispose();
@@ -173,13 +197,25 @@ class _DetailState extends ConsumerState<_Detail> {
       builder: (context, constraints) {
         final node = widget.node;
         final isNote = node.type == NodeType.note;
-        final side = !isNote && constraints.maxWidth >= _sideColumnWidth;
+        final side = constraints.maxWidth >= _sideColumnWidth;
         const pad = EdgeInsets.fromLTRB(24, 8, 24, 32);
         final header = _header(context);
         if (isNote) {
-          return ListView(
+          final page = ListView(
             padding: pad,
-            children: [...header, ..._noteBody(context)],
+            children: [
+              ...header,
+              ..._noteBody(context, sidePanel: side),
+            ],
+          );
+          if (!side) return page;
+          // Wide: what the note links to, in a panel beside it (§6.3.1).
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: page),
+              NoteLinksPanel(nodeId: node.id, onOpen: _openLinked),
+            ],
           );
         }
         final body = _Locked(
@@ -315,6 +351,18 @@ class _DetailState extends ConsumerState<_Detail> {
                     parentId: back,
                     onBack: () => widget.onLeave(back),
                   ),
+                  // A loose note (§6.3.1), in the wide layout (phones
+                  // have their own Back): back to the Notes page.
+                  null when !Navigator.of(context).canPop() => TextButton.icon(
+                    icon: const Icon(Icons.arrow_back),
+                    label: Text(l10n.backTo(l10n.notesView)),
+                    onPressed: () {
+                      ref.read(selectedNodeProvider.notifier).select(null);
+                      ref
+                          .read(sidePageProvider.notifier)
+                          .show(SidePage.notesPage);
+                    },
+                  ),
                   null => null,
                 },
               ),
@@ -404,14 +452,26 @@ class _DetailState extends ConsumerState<_Detail> {
     ];
   }
 
-  /// A note: its tags, its text, and where it's linked.
-  List<Widget> _noteBody(BuildContext context) {
+  /// A new note from the link picker (§6.3.1): beside this note (under the
+  /// same task, or loose), or under this item for its description.
+  Future<String> _newLinkedNote(String title) async {
+    final node = widget.node;
+    return (await _repo(ref)).create(
+      title: title,
+      type: NodeType.note,
+      parentId: node.type == NodeType.note ? node.parentId : node.id,
+    );
+  }
+
+  /// A note: its tags, its text, and where it's linked; with no room for
+  /// the Links panel beside it, its links in a section below.
+  List<Widget> _noteBody(BuildContext context, {required bool sidePanel}) {
     final node = widget.node;
     final onOpen = widget.onOpen;
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     return [
-      TagChips(node: node),
+      TagChips(node: node, onOpen: onOpen),
       const SizedBox(height: 16),
       // A note is its text: always shown, nothing else to add.
       if (_editingNote)
@@ -426,10 +486,12 @@ class _DetailState extends ConsumerState<_Detail> {
             autofocus: node.title.isNotEmpty,
             hint: l10n.noteBodyHint,
             onSave: (body) async => (await _repo(ref)).setBody(node.id, body),
+            onNewNote: _newLinkedNote,
           ),
         )
       else
         _noteView(node, l10n, theme),
+      if (!sidePanel) NoteLinksSection(nodeId: node.id, onOpen: _openLinked),
       LinkedIntoRow(note: node, onOpen: onOpen),
       LinkedFromRow(nodeId: node.id, onOpen: onOpen),
     ];
@@ -446,7 +508,7 @@ class _DetailState extends ConsumerState<_Detail> {
     return [
       PropertyRow(
         label: l10n.rowTags,
-        child: TagChips(node: node, addAsIcon: true),
+        child: TagChips(node: node, addAsIcon: true, onOpen: onOpen),
       ),
       // Values can be long: a row of their own.
       PropertyRow(
@@ -478,6 +540,7 @@ class _DetailState extends ConsumerState<_Detail> {
                   hint: l10n.descriptionHint,
                   onSave: (body) async =>
                       (await _repo(ref)).setBody(node.id, body),
+                  onNewNote: _newLinkedNote,
                   trailing: IconButton(
                     tooltip: l10n.closeDescription,
                     icon: const Icon(Icons.close),

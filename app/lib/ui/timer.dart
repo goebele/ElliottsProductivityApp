@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/database.dart';
+import '../domain/markdown_format.dart';
 import '../domain/review.dart' show formatMinutes;
 import '../domain/time_tracking.dart';
 import '../l10n/app_localizations.dart';
@@ -20,6 +21,73 @@ final runningEntryProvider = StreamProvider<TimeEntry?>((ref) async* {
   final repo = await ref.watch(nodeRepositoryProvider.future);
   yield* repo.time.watchRunning();
 });
+
+/// [nodeId]'s current timer run (§6.7.1, v0.24): seconds in its finished
+/// entries and when the running one started.
+final timerRunProvider =
+    StreamProvider.family<({int closedSeconds, DateTime? openSince}), String>((
+      ref,
+      nodeId,
+    ) async* {
+      final repo = await ref.watch(nodeRepositoryProvider.future);
+      final db = ref.watch(databaseProvider);
+      yield* db
+          .customSelect(
+            'SELECT 1 AS timer_run',
+            readsFrom: {db.timeEntries, db.userSettings},
+          )
+          .watch()
+          .asyncMap((_) => repo.time.runParts(nodeId));
+    });
+
+/// Seconds in [nodeId]'s current run, now.
+int runSecondsNow(WidgetRef ref, String nodeId) {
+  final p = ref.watch(timerRunProvider(nodeId)).value;
+  if (p == null) return 0;
+  final open = p.openSince == null
+      ? 0
+      : DateTime.now().toUtc().difference(p.openSince!).inSeconds;
+  return p.closedSeconds + (open < 0 ? 0 : open);
+}
+
+/// Rebuilds [builder] every second with [nodeId]'s current run.
+class TimerRunBuilder extends ConsumerStatefulWidget {
+  const TimerRunBuilder({
+    super.key,
+    required this.nodeId,
+    required this.builder,
+  });
+
+  final String nodeId;
+  final Widget Function(BuildContext context, int seconds) builder;
+
+  @override
+  ConsumerState<TimerRunBuilder> createState() => _TimerRunBuilderState();
+}
+
+class _TimerRunBuilderState extends ConsumerState<TimerRunBuilder> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // Only a running run changes by itself.
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      final open = ref.read(timerRunProvider(widget.nodeId)).value?.openSince;
+      if (mounted && open != null) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(context, runSecondsNow(ref, widget.nodeId));
+}
 
 /// The paused timer's item, synced (§7.6, L10).
 final pausedTimerProvider = StreamProvider<String?>((ref) async* {
@@ -113,6 +181,24 @@ class _TimerBarState extends ConsumerState<TimerBar> {
 
   /// Focus sessions already wrapped up (so the prompt shows once).
   static final _prompted = <String>{};
+
+  /// When a timer target was last checked (every few seconds, once for
+  /// all bars on screen).
+  static DateTime _lastCheck = DateTime(0);
+
+  /// A timer condition's run reached its target: stop and record it.
+  void _checkTarget(String nodeId) {
+    final now = DateTime.now();
+    if (now.difference(_lastCheck) < const Duration(seconds: 3)) return;
+    _lastCheck = now;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final repo = await ref.read(nodeRepositoryProvider.future);
+      if (await repo.completion.checkTimer(nodeId)) {
+        unawaited(SystemSound.play(SystemSoundType.alert));
+      }
+    });
+  }
+
   static bool _breakChimed = false;
 
   @override
@@ -179,6 +265,14 @@ class _TimerBarState extends ConsumerState<TimerBar> {
     final node = nodeId == null ? null : ref.watch(nodeProvider(nodeId)).value;
     final title = l10n.titleOrUntitled(node?.title ?? '');
     final now = DateTime.now();
+    // A timer condition (§6.7.1): its label, and the run against its target.
+    final target = node?.timerMinutes;
+    final label = target == null
+        ? null
+        : markdownPlainText(node!.timerLabel ?? l10n.completionTimer);
+    final run = nodeId == null || target == null
+        ? 0
+        : runSecondsNow(ref, nodeId);
 
     // Keep the tray, mini window and phone notification in step.
     TimerPlatform.instance.update(
@@ -283,7 +377,13 @@ class _TimerBarState extends ConsumerState<TimerBar> {
     if (running == null) {
       return bar(
         icon: Icons.pause_circle_outline,
-        text: l10n.timerPaused(title),
+        text: target == null
+            ? l10n.timerPaused(title)
+            : l10n.timerPaused(
+                '$title · $label · ${formatClock(Duration(seconds: run))}'
+                ' / ${formatClock(Duration(minutes: target))}',
+              ),
+        progress: target == null ? null : run / (target * 60),
         onTap: () => widget.onOpen(nodeId!),
         actions: [
           IconButton(
@@ -317,6 +417,12 @@ class _TimerBarState extends ConsumerState<TimerBar> {
         );
         _prompted.add(running.id);
       }
+    } else if (target != null) {
+      text =
+          '$title · $label · ${formatClock(Duration(seconds: run))}'
+          ' / ${formatClock(Duration(minutes: target))}';
+      progress = run / (target * 60);
+      if (run >= target * 60) _checkTarget(running.nodeId);
     } else {
       text = '$title · ${formatClock(elapsed)}';
     }

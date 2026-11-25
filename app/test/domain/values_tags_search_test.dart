@@ -362,4 +362,174 @@ void main() {
       );
     });
   });
+
+  group('notes page (§6.3.1)', () {
+    Future<List<String>> notesFor(
+      String text, [
+      SearchFilters filters = const SearchFilters(),
+    ]) async => [
+      for (final r in await nodes.search.notes(
+        SearchQuery.parse(text),
+        filters: filters,
+      ))
+        r.node.title,
+    ];
+
+    test(
+      'with nothing typed: every note, most recently changed first',
+      () async {
+        final trip = await nodes.create(title: 'Trip');
+        final a = await nodes.create(
+          title: 'Packing',
+          type: NodeType.note,
+          parentId: trip,
+        );
+        await nodes.create(title: 'Loose idea', type: NodeType.note);
+        await nodes.create(title: 'Book hotel', parentId: trip);
+        await nodes.setBody(a, 'socks');
+        expect(await notesFor(''), ['Packing', 'Loose idea']);
+      },
+    );
+
+    test('a tag on the note, its task, or (with children) above', () async {
+      final home = await nodes.create(title: 'Home');
+      await nodes.tags.add(home, 'house');
+      final paint = await nodes.create(title: 'Paint', parentId: home);
+      await nodes.tags.add(paint, 'diy');
+      await nodes.create(
+        title: 'Colours',
+        type: NodeType.note,
+        parentId: paint,
+      );
+      final own = await nodes.create(title: 'Own tag', type: NodeType.note);
+      await nodes.tags.add(own, 'diy');
+      await nodes.create(title: 'Other', type: NodeType.note);
+
+      expect(await notesFor('#diy'), unorderedEquals(['Colours', 'Own tag']));
+      expect(await notesFor('#house'), isEmpty);
+      expect(await notesFor('#house/*'), ['Colours']);
+      final house = (await nodes.tags.byName('house'))!.id;
+      expect(
+        await notesFor('', SearchFilters(tagIds: {house}, tagChildren: true)),
+        ['Colours'],
+      );
+    });
+
+    test('under a task: the notes of it and everything under it', () async {
+      final trip = await nodes.create(title: 'Trip');
+      final day = await nodes.create(title: 'Day one', parentId: trip);
+      await nodes.create(
+        title: 'Trip notes',
+        type: NodeType.note,
+        parentId: trip,
+      );
+      await nodes.create(
+        title: 'Day notes',
+        type: NodeType.note,
+        parentId: day,
+      );
+      await nodes.create(title: 'Elsewhere', type: NodeType.note);
+      expect(
+        await notesFor('', SearchFilters(underId: trip)),
+        unorderedEquals(['Trip notes', 'Day notes']),
+      );
+      expect(await notesFor('', SearchFilters(underId: day)), ['Day notes']);
+    });
+
+    test('loose notes only', () async {
+      final trip = await nodes.create(title: 'Trip');
+      await nodes.create(title: 'Owned', type: NodeType.note, parentId: trip);
+      await nodes.create(title: 'Loose', type: NodeType.note);
+      expect(await notesFor('', const SearchFilters(looseOnly: true)), [
+        'Loose',
+      ]);
+    });
+
+    test("a note's links: the notes and items its text points to", () async {
+      final task = await nodes.create(title: 'Task');
+      final other = await nodes.create(title: 'Other', type: NodeType.note);
+      final note = await nodes.create(title: 'Mine', type: NodeType.note);
+      await nodes.setBody(
+        note,
+        'See [o](epa://node/$other) and [t](epa://node/$task).',
+      );
+      expect(
+        (await nodes.watchLinksFrom(note).first).map((n) => n.title),
+        unorderedEquals(['Other', 'Task']),
+      );
+      await nodes.setBody(note, 'Just [t](epa://node/$task).');
+      expect((await nodes.watchLinksFrom(note).first).map((n) => n.title), [
+        'Task',
+      ]);
+    });
+  });
+
+  group('tags passed down (§6.14)', () {
+    test(
+      'items below get the tag, nearest source named; off stops it',
+      () async {
+        final home = await nodes.create(title: 'Home');
+        final paint = await nodes.create(title: 'Paint', parentId: home);
+        final walls = await nodes.create(title: 'Walls', parentId: paint);
+        final note = await nodes.create(
+          title: 'Colours',
+          type: NodeType.note,
+          parentId: walls,
+        );
+        await nodes.create(title: 'Elsewhere');
+        await nodes.tags.add(paint, 'diy');
+        final diy = (await nodes.tags.byName('diy'))!.id;
+        Future<List<String>> found(String q) async => [
+          for (final r in await nodes.search.search(SearchQuery.parse(q)))
+            r.node.title,
+        ];
+
+        expect(await nodes.tags.inheritedOf(walls), isEmpty);
+        expect(await found('#diy'), ['Paint']);
+
+        await nodes.tags.setPassDown(paint, diy, true);
+        expect((await nodes.tags.of(paint)).single.passDown, isTrue);
+        final inherited = await nodes.tags.inheritedOf(walls);
+        expect(inherited.single.tag.name, 'diy');
+        expect(inherited.single.from.id, paint);
+        expect(await nodes.tags.inheritedOf(home), isEmpty);
+        expect(
+          await found('#diy'),
+          unorderedEquals(['Paint', 'Walls', 'Colours']),
+        );
+        final usage = await nodes.tags.watchUsage().first;
+        expect(usage.singleWhere((u) => u.tag.id == diy).count, 3);
+        expect((await nodes.tags.inheritedOf(note)).map((t) => t.tag.name), [
+          'diy',
+        ]);
+
+        // Its own tag isn't listed again as inherited.
+        await nodes.tags.add(walls, 'diy');
+        expect(await nodes.tags.inheritedOf(walls), isEmpty);
+
+        await nodes.tags.setPassDown(paint, diy, false);
+        expect(await nodes.tags.inheritedOf(note), isEmpty);
+        expect(
+          await found('#diy'),
+          unorderedEquals(['Paint', 'Walls', 'Colours']),
+        );
+      },
+    );
+
+    test('the calendar tag filter includes items below', () async {
+      final paint = await nodes.create(title: 'Paint');
+      final walls = await nodes.create(title: 'Walls', parentId: paint);
+      await nodes.tags.add(paint, 'diy');
+      final diy = (await nodes.tags.byName('diy'))!.id;
+      await nodes.tags.setPassDown(paint, diy, true);
+      final w = (await nodes.get(walls))!;
+      expect(
+        (await nodes.search.search(
+          const SearchQuery(),
+          filters: SearchFilters(tagIds: {diy}),
+        )).map((r) => r.node.id),
+        contains(w.id),
+      );
+    });
+  });
 }

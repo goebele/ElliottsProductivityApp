@@ -72,7 +72,9 @@ void main() {
       await time.pause();
       expect(await time.pausedNodeId(), n);
       expect(await time.running(), isNull);
-      final row = (await env.db.select(env.db.userSettings).get()).single;
+      final row = (await env.db.select(env.db.userSettings).get()).singleWhere(
+        (r) => r.key == 'timer.paused',
+      );
       expect(row.id, pairId('user_settings', ['timer.paused']));
       expect(await env.opsFor(row.id), isNotEmpty, reason: 'it syncs');
 
