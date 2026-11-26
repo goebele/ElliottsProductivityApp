@@ -1,13 +1,45 @@
-UI walkthrough
+Goal 1: Tools to construct the Today View
+The today view can't be flooded with every undated task, and needs to have some cognizance of order. 
 
-Concrete tasks currently have checkbox, timer, and counter options and I want to make some adjustments. 
+Ideally what I would like to see would be something like:
 
-First, change checkbox to 'Finished' and give it a default value 'Finished' if no text is input.
+- Morning routine 45 mins
+-- Make bed
+-- Drink water
+-- Breakfast
+-- News 10 mins
+-- Puzzles 10 mins
 
-Timer and counter should have editable labels. 
+- Plan day (15 mins)
 
-Next I want a new category: Log, also with an editable label. 
+- Excercise 30 mins
+-- Run 2 miles (30 mins)
 
+- Apply for jobs (2 hours)
+-- Revisit strategy (15 mins)
+-- Find new priority applications (30 mins)
+-- Apply (75 mins)
+--- Posting 1 (30 mins)
+--- Posting 2 (30 mins)
+--- Posting 3 (30 mins)
+
+- Work 2 hours (Tasks from #work rather than a parent task)
+-- Project 1
+--- High priority non-concrete task (goal is to flesh out the task, 20 mins)
+--- Feature 1 (30 mins)
+--- Feature 2 (20 mins)
+-- Project 2 
+--- Feature 1 (30 mins)
+
+
+
+
+
+
+
+
+
+Goal 2: Tools to plan and organize differing categories of task.
 
 
 
