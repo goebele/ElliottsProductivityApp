@@ -23,6 +23,8 @@ Ideally what I would like to see would be something like:
 --- Posting 2 (30 mins)
 --- Posting 3 (30 mins)
 
+- 2:00 call client
+
 - Work 2 hours (Tasks from #work rather than a parent task)
 -- Project 1
 --- High priority non-concrete task (goal is to flesh out the task, 20 mins)
@@ -31,15 +33,31 @@ Ideally what I would like to see would be something like:
 -- Project 2 
 --- Feature 1 (30 mins)
 
+- dinner
+-- Shop for dinner 
+-- recipe
+
+# Chores
+- Laundary
+- Clean room
+- Clean bathroom
+- Feed cat 
+
+# Free time
+- Read
+- Watch two episodes
+- Play game 1 hour
+- Drink counter
 
 
+Observations:
+Some tasks can be done whenever
+Some tasks should be prioritized during scheduled blocks
+Some blocks the first task should be to organize
 
+Workflow -When I wake up in the morning I see the morning tasks, including scheduling my day.
+- I get notifications for these
+- I can see calendar events and can move blocks to accomodate them
+- When I reach a block, if active tasks don't fill it, it also includes a planning task. 
 
-
-
-
-
-Goal 2: Tools to plan and organize differing categories of task.
-
-
-
+At any point I can request a tasks that gets slotted, potentially breaking up a block.
