@@ -8,9 +8,11 @@ import '../sync/change_writer.dart';
 import 'attachment_repository.dart';
 import 'calendar.dart';
 import 'completion.dart';
+import 'dependencies.dart';
 import 'exclusive_picker.dart';
 import 'ids.dart';
 import 'markdown_format.dart';
+import 'planning.dart';
 import 'repeat_rule.dart';
 import 'review.dart';
 import 'search.dart';
@@ -289,6 +291,9 @@ class NodeRepository {
   /// Completion conditions (§6.7.1).
   late final completion = CompletionService(_db, _writer, this);
 
+  /// "Needs first" and Waiting (§6.18).
+  late final dependencies = DependencyService(_db, _writer, this);
+
   /// Today (§6.7), personal.
   late final today = TodayService(_db, _writer, this, spaceId: personalSpaceId);
 
@@ -516,7 +521,8 @@ class NodeRepository {
   /// Sets the status, and the completion fields along with it.
   Future<void> setStatus(String id, NodeStatus status, {DateTime? now}) async {
     final done = status == NodeStatus.done;
-    final was = (await get(id))?.status;
+    final node = await get(id);
+    final was = node?.status;
     await update(
       id,
       NodesCompanion(
@@ -527,17 +533,56 @@ class NodeRepository {
     );
     if (done && was != NodeStatus.done) {
       await activity.record(id, ActivityAction.completed, at: now);
+      // Finishing a subtask or ticking a box is work on what's above.
+      if (node?.parentId != null) await markWorkedOn(node!.parentId!);
     } else if (!done && was == NodeStatus.done) {
       await activity.record(id, ActivityAction.uncompleted, at: now);
     }
+    // A finished task no longer holds back its prerequisites' deadlines.
+    if (isFinished(status) != (was != null && isFinished(was))) {
+      await dependencies.deadlineChanged(id);
+    }
   }
 
+  /// Something happened on [id] (time tracked, a count, a box ticked, a
+  /// log, a subtask done): an Open item becomes Active, and so do the
+  /// items above it up to the first that isn't Open or Active (v0.27,
+  /// §6.18). Repeating items are left alone (their status is per
+  /// occurrence).
+  Future<void> markWorkedOn(String id) async {
+    var node = await get(id);
+    if (node == null || await repeatSource(node) != null) return;
+    for (var i = 0; node != null && i < 1000; i++) {
+      if (!node.type.isItem) return;
+      if (node.status == NodeStatus.open) {
+        await update(
+          node.id,
+          const NodesCompanion(status: Value(NodeStatus.active)),
+        );
+      } else if (node.status != NodeStatus.active) {
+        return;
+      }
+      node = node.parentId == null ? null : await get(node.parentId!);
+    }
+  }
+
+  /// High, Normal or Low (§6.18).
+  Future<void> setPriority(String id, TaskPriority priority) =>
+      update(id, NodesCompanion(priority: Value(priorityValue(priority))));
+
   /// Sets or clears (null) an all-day deadline. Only the calendar date of
-  /// [date] is kept.
-  Future<void> setDueDate(String id, DateTime? date) => update(
-    id,
-    NodesCompanion(dueDate: Value(date == null ? null : dateKey(date))),
-  );
+  /// [date] is kept. A deadline set by hand stops following dependencies.
+  Future<void> setDueDate(String id, DateTime? date) async {
+    await update(
+      id,
+      NodesCompanion(
+        dueDate: Value(date == null ? null : dateKey(date)),
+        deadlineAuto: const Value(false),
+      ),
+    );
+    await dependencies.deadlineChanged(id);
+    await dependencies.syncDeadline(id);
+  }
 
   /// Gives the node a time slot, making it an event (both null clears it).
   Future<void> setSchedule(String id, {DateTime? start, DateTime? end}) {
@@ -569,12 +614,18 @@ class NodeRepository {
   );
 
   /// Saves everything from the date & time dialog in one change.
-  Future<void> setDates(String id, NodeDates s) {
+  Future<void> setDates(String id, NodeDates s) async {
     assert(s.start == null || !s.end!.isBefore(s.start!));
-    return update(
+    final before = await get(id);
+    final due = s.dueDate == null ? null : dateKey(s.dueDate!);
+    await update(
       id,
       NodesCompanion(
-        dueDate: Value(s.dueDate == null ? null : dateKey(s.dueDate!)),
+        dueDate: Value(due),
+        // Changing the deadline by hand stops it following dependencies.
+        deadlineAuto: (before?.deadlineAuto ?? false) && before?.dueDate != due
+            ? const Value(false)
+            : const Value.absent(),
         startAt: Value(s.start?.toUtc()),
         endAt: Value(s.end?.toUtc()),
         timeZone: Value(s.start == null ? null : deviceTimeZone),
@@ -587,6 +638,10 @@ class NodeRepository {
         exclusiveChildren: Value(s.rrule != null && s.exclusiveChildren),
       ),
     );
+    if (before?.dueDate != due) {
+      await dependencies.deadlineChanged(id);
+      await dependencies.syncDeadline(id);
+    }
   }
 
   // ------------------------------------------------------ archive & trash

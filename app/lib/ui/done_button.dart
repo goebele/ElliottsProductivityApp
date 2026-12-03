@@ -5,6 +5,7 @@ import '../data/database.dart';
 import '../l10n/app_localizations.dart';
 import '../providers.dart';
 import 'labels.dart';
+import 'planning_ui.dart' show waitingOnProvider;
 
 /// A compact "Open ▾" button that sets any status.
 class StatusChip extends ConsumerWidget {
@@ -16,7 +17,13 @@ class StatusChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final (bg, fg) = switch (node.status) {
+    // Waiting comes from "needs first" (§6.18), not from the menu.
+    final waitingOn = ref.watch(waitingOnProvider(node.id)).value ?? const [];
+    final waiting =
+        waitingOn.isNotEmpty &&
+        (node.status == NodeStatus.open || node.status == NodeStatus.active);
+    final shown = waiting ? NodeStatus.waiting : node.status;
+    final (bg, fg) = switch (shown) {
       NodeStatus.open => (scheme.surfaceContainerHighest, scheme.onSurface),
       NodeStatus.done => (scheme.primaryContainer, scheme.onPrimaryContainer),
       NodeStatus.dropped => (
@@ -25,7 +32,7 @@ class StatusChip extends ConsumerWidget {
       ),
       _ => (scheme.tertiaryContainer, scheme.onTertiaryContainer),
     };
-    return MenuAnchor(
+    final chip = MenuAnchor(
       menuChildren: statusMenuItems(context, ref, node),
       builder: (context, controller, _) => Material(
         color: bg,
@@ -40,7 +47,7 @@ class StatusChip extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  l10n.nodeStatus(node.status),
+                  l10n.nodeStatus(shown),
                   style: Theme.of(context).textTheme.labelLarge
                       ?.copyWith(color: fg),
                 ),
@@ -51,6 +58,13 @@ class StatusChip extends ConsumerWidget {
         ),
       ),
     );
+    if (!waiting) return chip;
+    return Tooltip(
+      message: l10n.waitingOn(
+        waitingOn.map((n) => l10n.titleOrUntitled(n.title)).join(', '),
+      ),
+      child: chip,
+    );
   }
 }
 
@@ -60,14 +74,16 @@ List<Widget> statusMenuItems(BuildContext context, WidgetRef ref, Node node) {
   final l10n = AppLocalizations.of(context);
   return [
     for (final s in NodeStatus.values)
-      MenuItemButton(
-        leadingIcon: Icon(s == node.status ? Icons.check : null),
-        onPressed: s == node.status
-            ? null
-            : () async =>
-                  (await ref.read(nodeRepositoryProvider.future))
-                      .setStatus(node.id, s),
-        child: Text(l10n.nodeStatus(s)),
-      ),
+      // Waiting is set by "needs first", never picked (§6.18).
+      if (s != NodeStatus.waiting || node.status == NodeStatus.waiting)
+        MenuItemButton(
+          leadingIcon: Icon(s == node.status ? Icons.check : null),
+          onPressed: s == node.status
+              ? null
+              : () async =>
+                    (await ref.read(nodeRepositoryProvider.future))
+                        .setStatus(node.id, s),
+          child: Text(l10n.nodeStatus(s)),
+        ),
   ];
 }

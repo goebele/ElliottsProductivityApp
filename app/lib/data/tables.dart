@@ -129,9 +129,15 @@ class Nodes extends Table with SyncColumns {
   TextColumn get completedBy => text().nullable()();
   DateTimeColumn get completedAt => dateTime().nullable()();
 
-  /// 1–4.
+  /// v0.27: 1 = High, null = Normal, 3 = Low (2 and 4 from older data read
+  /// as Normal and Low).
   IntColumn get priority => integer().nullable()();
   IntColumn get estimateMinutes => integer().nullable()();
+
+  /// v0.27: the deadline was set by a dependency (the day before the task
+  /// that needs this one), so it follows that task's deadline until you set
+  /// one yourself.
+  BoolColumn get deadlineAuto => boolean().withDefault(const Constant(false))();
 
   /// Events and time blocks, in UTC, plus the IANA zone they were set in.
   DateTimeColumn get startAt => dateTime().nullable()();
@@ -465,6 +471,15 @@ class CounterTicks extends Table with SyncColumns {
   TextColumn get nodeId => text()();
   TextColumn get occurrenceDate => text().nullable()();
   IntColumn get delta => integer()();
+}
+
+/// Shared (v0.27, §6.18): [nodeId] needs [needsId] done first. Until it
+/// is, [nodeId] is Waiting. One row per pair (its id comes from the pair).
+@TableIndex(name: 'node_dependencies_node', columns: {#nodeId})
+@TableIndex(name: 'node_dependencies_needs', columns: {#needsId})
+class NodeDependencies extends Table with SyncColumns {
+  TextColumn get nodeId => text()();
+  TextColumn get needsId => text()();
 }
 
 /// Shared (§6.7.1, v0.24): one submission to a task's log, stamped with

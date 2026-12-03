@@ -33,6 +33,7 @@ part 'database.g.dart';
     UserSettings,
     CounterTicks,
     LogEntries,
+    NodeDependencies,
     ChangeLog,
     Devices,
     PendingUnknownOps,
@@ -57,7 +58,7 @@ class AppDatabase extends _$AppDatabase {
   /// `dart run drift_dev schema dump lib/data/database.dart drift_schemas/`
   /// and `dart run drift_dev schema generate drift_schemas/ test/generated_migrations/`.
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -199,6 +200,15 @@ class AppDatabase extends _$AppDatabase {
       if (from >= 8 && from < 18) {
         await m.addColumn(nodeTags, nodeTags.passDown);
       }
+      // v0.27: dependencies and deadlines they set.
+      if (from >= 2 && from < 19) {
+        await m.addColumn(nodes, nodes.deadlineAuto);
+      }
+      if (from < 19) {
+        await m.createTable(nodeDependencies);
+        await m.createIndex(nodeDependenciesNode);
+        await m.createIndex(nodeDependenciesNeeds);
+      }
       if (from == 14) {
         // v0.21: requirements instead of one condition. A counter or timer
         // keeps its target; "mark done" is gone (one checkbox does it).
@@ -224,6 +234,7 @@ class AppDatabase extends _$AppDatabase {
   /// (§7.6, L1). Their ids are `pairId(table, [those columns])`.
   static const pairColumns = {
     'node_tags': ['node_id', 'tag_id'],
+    'node_dependencies': ['node_id', 'needs_id'],
     'node_values': ['node_id', 'value_id'],
     'links': ['from_node_id', 'target_kind', 'target_id'],
     'placements': ['node_id', 'parent_node_id'],

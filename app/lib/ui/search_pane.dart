@@ -78,6 +78,7 @@ final searchResultsProvider = StreamProvider<List<SearchResult>>((ref) async* {
           db.links,
           db.placements,
           db.attachments,
+          db.nodeDependencies,
         },
       )
       .watch()

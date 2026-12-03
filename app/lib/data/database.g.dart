@@ -210,6 +210,21 @@ class $NodesTable extends Nodes with TableInfo<$NodesTable, Node> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _deadlineAutoMeta = const VerificationMeta(
+    'deadlineAuto',
+  );
+  @override
+  late final GeneratedColumn<bool> deadlineAuto = GeneratedColumn<bool>(
+    'deadline_auto',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deadline_auto" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _startAtMeta = const VerificationMeta(
     'startAt',
   );
@@ -447,6 +462,7 @@ class $NodesTable extends Nodes with TableInfo<$NodesTable, Node> {
     completedAt,
     priority,
     estimateMinutes,
+    deadlineAuto,
     startAt,
     endAt,
     timeZone,
@@ -595,6 +611,15 @@ class $NodesTable extends Nodes with TableInfo<$NodesTable, Node> {
         estimateMinutes.isAcceptableOrUnknown(
           data['estimate_minutes']!,
           _estimateMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('deadline_auto')) {
+      context.handle(
+        _deadlineAutoMeta,
+        deadlineAuto.isAcceptableOrUnknown(
+          data['deadline_auto']!,
+          _deadlineAutoMeta,
         ),
       );
     }
@@ -824,6 +849,10 @@ class $NodesTable extends Nodes with TableInfo<$NodesTable, Node> {
         DriftSqlType.int,
         data['${effectivePrefix}estimate_minutes'],
       ),
+      deadlineAuto: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deadline_auto'],
+      )!,
       startAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}start_at'],
@@ -974,9 +1003,15 @@ class Node extends DataClass implements Insertable<Node> {
   final String? completedBy;
   final DateTime? completedAt;
 
-  /// 1–4.
+  /// v0.27: 1 = High, null = Normal, 3 = Low (2 and 4 from older data read
+  /// as Normal and Low).
   final int? priority;
   final int? estimateMinutes;
+
+  /// v0.27: the deadline was set by a dependency (the day before the task
+  /// that needs this one), so it follows that task's deadline until you set
+  /// one yourself.
+  final bool deadlineAuto;
 
   /// Events and time blocks, in UTC, plus the IANA zone they were set in.
   final DateTime? startAt;
@@ -1058,6 +1093,7 @@ class Node extends DataClass implements Insertable<Node> {
     this.completedAt,
     this.priority,
     this.estimateMinutes,
+    required this.deadlineAuto,
     this.startAt,
     this.endAt,
     this.timeZone,
@@ -1121,6 +1157,7 @@ class Node extends DataClass implements Insertable<Node> {
     if (!nullToAbsent || estimateMinutes != null) {
       map['estimate_minutes'] = Variable<int>(estimateMinutes);
     }
+    map['deadline_auto'] = Variable<bool>(deadlineAuto);
     if (!nullToAbsent || startAt != null) {
       map['start_at'] = Variable<DateTime>(startAt);
     }
@@ -1217,6 +1254,7 @@ class Node extends DataClass implements Insertable<Node> {
       estimateMinutes: estimateMinutes == null && nullToAbsent
           ? const Value.absent()
           : Value(estimateMinutes),
+      deadlineAuto: Value(deadlineAuto),
       startAt: startAt == null && nullToAbsent
           ? const Value.absent()
           : Value(startAt),
@@ -1299,6 +1337,7 @@ class Node extends DataClass implements Insertable<Node> {
       completedAt: serializer.fromJson<DateTime?>(json['completedAt']),
       priority: serializer.fromJson<int?>(json['priority']),
       estimateMinutes: serializer.fromJson<int?>(json['estimateMinutes']),
+      deadlineAuto: serializer.fromJson<bool>(json['deadlineAuto']),
       startAt: serializer.fromJson<DateTime?>(json['startAt']),
       endAt: serializer.fromJson<DateTime?>(json['endAt']),
       timeZone: serializer.fromJson<String?>(json['timeZone']),
@@ -1346,6 +1385,7 @@ class Node extends DataClass implements Insertable<Node> {
       'completedAt': serializer.toJson<DateTime?>(completedAt),
       'priority': serializer.toJson<int?>(priority),
       'estimateMinutes': serializer.toJson<int?>(estimateMinutes),
+      'deadlineAuto': serializer.toJson<bool>(deadlineAuto),
       'startAt': serializer.toJson<DateTime?>(startAt),
       'endAt': serializer.toJson<DateTime?>(endAt),
       'timeZone': serializer.toJson<String?>(timeZone),
@@ -1391,6 +1431,7 @@ class Node extends DataClass implements Insertable<Node> {
     Value<DateTime?> completedAt = const Value.absent(),
     Value<int?> priority = const Value.absent(),
     Value<int?> estimateMinutes = const Value.absent(),
+    bool? deadlineAuto,
     Value<DateTime?> startAt = const Value.absent(),
     Value<DateTime?> endAt = const Value.absent(),
     Value<String?> timeZone = const Value.absent(),
@@ -1433,6 +1474,7 @@ class Node extends DataClass implements Insertable<Node> {
     estimateMinutes: estimateMinutes.present
         ? estimateMinutes.value
         : this.estimateMinutes,
+    deadlineAuto: deadlineAuto ?? this.deadlineAuto,
     startAt: startAt.present ? startAt.value : this.startAt,
     endAt: endAt.present ? endAt.value : this.endAt,
     timeZone: timeZone.present ? timeZone.value : this.timeZone,
@@ -1489,6 +1531,9 @@ class Node extends DataClass implements Insertable<Node> {
       estimateMinutes: data.estimateMinutes.present
           ? data.estimateMinutes.value
           : this.estimateMinutes,
+      deadlineAuto: data.deadlineAuto.present
+          ? data.deadlineAuto.value
+          : this.deadlineAuto,
       startAt: data.startAt.present ? data.startAt.value : this.startAt,
       endAt: data.endAt.present ? data.endAt.value : this.endAt,
       timeZone: data.timeZone.present ? data.timeZone.value : this.timeZone,
@@ -1556,6 +1601,7 @@ class Node extends DataClass implements Insertable<Node> {
           ..write('completedAt: $completedAt, ')
           ..write('priority: $priority, ')
           ..write('estimateMinutes: $estimateMinutes, ')
+          ..write('deadlineAuto: $deadlineAuto, ')
           ..write('startAt: $startAt, ')
           ..write('endAt: $endAt, ')
           ..write('timeZone: $timeZone, ')
@@ -1601,6 +1647,7 @@ class Node extends DataClass implements Insertable<Node> {
     completedAt,
     priority,
     estimateMinutes,
+    deadlineAuto,
     startAt,
     endAt,
     timeZone,
@@ -1645,6 +1692,7 @@ class Node extends DataClass implements Insertable<Node> {
           other.completedAt == this.completedAt &&
           other.priority == this.priority &&
           other.estimateMinutes == this.estimateMinutes &&
+          other.deadlineAuto == this.deadlineAuto &&
           other.startAt == this.startAt &&
           other.endAt == this.endAt &&
           other.timeZone == this.timeZone &&
@@ -1687,6 +1735,7 @@ class NodesCompanion extends UpdateCompanion<Node> {
   final Value<DateTime?> completedAt;
   final Value<int?> priority;
   final Value<int?> estimateMinutes;
+  final Value<bool> deadlineAuto;
   final Value<DateTime?> startAt;
   final Value<DateTime?> endAt;
   final Value<String?> timeZone;
@@ -1728,6 +1777,7 @@ class NodesCompanion extends UpdateCompanion<Node> {
     this.completedAt = const Value.absent(),
     this.priority = const Value.absent(),
     this.estimateMinutes = const Value.absent(),
+    this.deadlineAuto = const Value.absent(),
     this.startAt = const Value.absent(),
     this.endAt = const Value.absent(),
     this.timeZone = const Value.absent(),
@@ -1770,6 +1820,7 @@ class NodesCompanion extends UpdateCompanion<Node> {
     this.completedAt = const Value.absent(),
     this.priority = const Value.absent(),
     this.estimateMinutes = const Value.absent(),
+    this.deadlineAuto = const Value.absent(),
     this.startAt = const Value.absent(),
     this.endAt = const Value.absent(),
     this.timeZone = const Value.absent(),
@@ -1820,6 +1871,7 @@ class NodesCompanion extends UpdateCompanion<Node> {
     Expression<DateTime>? completedAt,
     Expression<int>? priority,
     Expression<int>? estimateMinutes,
+    Expression<bool>? deadlineAuto,
     Expression<DateTime>? startAt,
     Expression<DateTime>? endAt,
     Expression<String>? timeZone,
@@ -1862,6 +1914,7 @@ class NodesCompanion extends UpdateCompanion<Node> {
       if (completedAt != null) 'completed_at': completedAt,
       if (priority != null) 'priority': priority,
       if (estimateMinutes != null) 'estimate_minutes': estimateMinutes,
+      if (deadlineAuto != null) 'deadline_auto': deadlineAuto,
       if (startAt != null) 'start_at': startAt,
       if (endAt != null) 'end_at': endAt,
       if (timeZone != null) 'time_zone': timeZone,
@@ -1907,6 +1960,7 @@ class NodesCompanion extends UpdateCompanion<Node> {
     Value<DateTime?>? completedAt,
     Value<int?>? priority,
     Value<int?>? estimateMinutes,
+    Value<bool>? deadlineAuto,
     Value<DateTime?>? startAt,
     Value<DateTime?>? endAt,
     Value<String?>? timeZone,
@@ -1949,6 +2003,7 @@ class NodesCompanion extends UpdateCompanion<Node> {
       completedAt: completedAt ?? this.completedAt,
       priority: priority ?? this.priority,
       estimateMinutes: estimateMinutes ?? this.estimateMinutes,
+      deadlineAuto: deadlineAuto ?? this.deadlineAuto,
       startAt: startAt ?? this.startAt,
       endAt: endAt ?? this.endAt,
       timeZone: timeZone ?? this.timeZone,
@@ -2038,6 +2093,9 @@ class NodesCompanion extends UpdateCompanion<Node> {
     }
     if (estimateMinutes.present) {
       map['estimate_minutes'] = Variable<int>(estimateMinutes.value);
+    }
+    if (deadlineAuto.present) {
+      map['deadline_auto'] = Variable<bool>(deadlineAuto.value);
     }
     if (startAt.present) {
       map['start_at'] = Variable<DateTime>(startAt.value);
@@ -2131,6 +2189,7 @@ class NodesCompanion extends UpdateCompanion<Node> {
           ..write('completedAt: $completedAt, ')
           ..write('priority: $priority, ')
           ..write('estimateMinutes: $estimateMinutes, ')
+          ..write('deadlineAuto: $deadlineAuto, ')
           ..write('startAt: $startAt, ')
           ..write('endAt: $endAt, ')
           ..write('timeZone: $timeZone, ')
@@ -16393,6 +16452,574 @@ class LogEntriesCompanion extends UpdateCompanion<LogEntry> {
   }
 }
 
+class $NodeDependenciesTable extends NodeDependencies
+    with TableInfo<$NodeDependenciesTable, NodeDependency> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NodeDependenciesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _spaceIdMeta = const VerificationMeta(
+    'spaceId',
+  );
+  @override
+  late final GeneratedColumn<String> spaceId = GeneratedColumn<String>(
+    'space_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedByMeta = const VerificationMeta(
+    'updatedBy',
+  );
+  @override
+  late final GeneratedColumn<String> updatedBy = GeneratedColumn<String>(
+    'updated_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hlcMeta = const VerificationMeta('hlc');
+  @override
+  late final GeneratedColumn<String> hlc = GeneratedColumn<String>(
+    'hlc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _nodeIdMeta = const VerificationMeta('nodeId');
+  @override
+  late final GeneratedColumn<String> nodeId = GeneratedColumn<String>(
+    'node_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _needsIdMeta = const VerificationMeta(
+    'needsId',
+  );
+  @override
+  late final GeneratedColumn<String> needsId = GeneratedColumn<String>(
+    'needs_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    spaceId,
+    createdAt,
+    createdBy,
+    updatedBy,
+    hlc,
+    deleted,
+    nodeId,
+    needsId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'node_dependencies';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NodeDependency> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('space_id')) {
+      context.handle(
+        _spaceIdMeta,
+        spaceId.isAcceptableOrUnknown(data['space_id']!, _spaceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_spaceIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('updated_by')) {
+      context.handle(
+        _updatedByMeta,
+        updatedBy.isAcceptableOrUnknown(data['updated_by']!, _updatedByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedByMeta);
+    }
+    if (data.containsKey('hlc')) {
+      context.handle(
+        _hlcMeta,
+        hlc.isAcceptableOrUnknown(data['hlc']!, _hlcMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_hlcMeta);
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
+    if (data.containsKey('node_id')) {
+      context.handle(
+        _nodeIdMeta,
+        nodeId.isAcceptableOrUnknown(data['node_id']!, _nodeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nodeIdMeta);
+    }
+    if (data.containsKey('needs_id')) {
+      context.handle(
+        _needsIdMeta,
+        needsId.isAcceptableOrUnknown(data['needs_id']!, _needsIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_needsIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NodeDependency map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NodeDependency(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      spaceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}space_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      updatedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_by'],
+      )!,
+      hlc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hlc'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
+      nodeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}node_id'],
+      )!,
+      needsId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}needs_id'],
+      )!,
+    );
+  }
+
+  @override
+  $NodeDependenciesTable createAlias(String alias) {
+    return $NodeDependenciesTable(attachedDatabase, alias);
+  }
+}
+
+class NodeDependency extends DataClass implements Insertable<NodeDependency> {
+  /// UUIDv7.
+  final String id;
+
+  /// The space this row belongs to (§5.0, D13).
+  final String spaceId;
+  final DateTime createdAt;
+
+  /// User ID of the creator.
+  final String createdBy;
+
+  /// User ID of whoever made the latest change.
+  final String updatedBy;
+
+  /// Hybrid logical clock stamp of the latest change (see `sync/hlc.dart`).
+  final String hlc;
+
+  /// Tombstone flag. Rows are never hard-deleted until compaction.
+  final bool deleted;
+  final String nodeId;
+  final String needsId;
+  const NodeDependency({
+    required this.id,
+    required this.spaceId,
+    required this.createdAt,
+    required this.createdBy,
+    required this.updatedBy,
+    required this.hlc,
+    required this.deleted,
+    required this.nodeId,
+    required this.needsId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['space_id'] = Variable<String>(spaceId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['created_by'] = Variable<String>(createdBy);
+    map['updated_by'] = Variable<String>(updatedBy);
+    map['hlc'] = Variable<String>(hlc);
+    map['deleted'] = Variable<bool>(deleted);
+    map['node_id'] = Variable<String>(nodeId);
+    map['needs_id'] = Variable<String>(needsId);
+    return map;
+  }
+
+  NodeDependenciesCompanion toCompanion(bool nullToAbsent) {
+    return NodeDependenciesCompanion(
+      id: Value(id),
+      spaceId: Value(spaceId),
+      createdAt: Value(createdAt),
+      createdBy: Value(createdBy),
+      updatedBy: Value(updatedBy),
+      hlc: Value(hlc),
+      deleted: Value(deleted),
+      nodeId: Value(nodeId),
+      needsId: Value(needsId),
+    );
+  }
+
+  factory NodeDependency.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NodeDependency(
+      id: serializer.fromJson<String>(json['id']),
+      spaceId: serializer.fromJson<String>(json['spaceId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      updatedBy: serializer.fromJson<String>(json['updatedBy']),
+      hlc: serializer.fromJson<String>(json['hlc']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      nodeId: serializer.fromJson<String>(json['nodeId']),
+      needsId: serializer.fromJson<String>(json['needsId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'spaceId': serializer.toJson<String>(spaceId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'updatedBy': serializer.toJson<String>(updatedBy),
+      'hlc': serializer.toJson<String>(hlc),
+      'deleted': serializer.toJson<bool>(deleted),
+      'nodeId': serializer.toJson<String>(nodeId),
+      'needsId': serializer.toJson<String>(needsId),
+    };
+  }
+
+  NodeDependency copyWith({
+    String? id,
+    String? spaceId,
+    DateTime? createdAt,
+    String? createdBy,
+    String? updatedBy,
+    String? hlc,
+    bool? deleted,
+    String? nodeId,
+    String? needsId,
+  }) => NodeDependency(
+    id: id ?? this.id,
+    spaceId: spaceId ?? this.spaceId,
+    createdAt: createdAt ?? this.createdAt,
+    createdBy: createdBy ?? this.createdBy,
+    updatedBy: updatedBy ?? this.updatedBy,
+    hlc: hlc ?? this.hlc,
+    deleted: deleted ?? this.deleted,
+    nodeId: nodeId ?? this.nodeId,
+    needsId: needsId ?? this.needsId,
+  );
+  NodeDependency copyWithCompanion(NodeDependenciesCompanion data) {
+    return NodeDependency(
+      id: data.id.present ? data.id.value : this.id,
+      spaceId: data.spaceId.present ? data.spaceId.value : this.spaceId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      updatedBy: data.updatedBy.present ? data.updatedBy.value : this.updatedBy,
+      hlc: data.hlc.present ? data.hlc.value : this.hlc,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      nodeId: data.nodeId.present ? data.nodeId.value : this.nodeId,
+      needsId: data.needsId.present ? data.needsId.value : this.needsId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NodeDependency(')
+          ..write('id: $id, ')
+          ..write('spaceId: $spaceId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('hlc: $hlc, ')
+          ..write('deleted: $deleted, ')
+          ..write('nodeId: $nodeId, ')
+          ..write('needsId: $needsId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    spaceId,
+    createdAt,
+    createdBy,
+    updatedBy,
+    hlc,
+    deleted,
+    nodeId,
+    needsId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NodeDependency &&
+          other.id == this.id &&
+          other.spaceId == this.spaceId &&
+          other.createdAt == this.createdAt &&
+          other.createdBy == this.createdBy &&
+          other.updatedBy == this.updatedBy &&
+          other.hlc == this.hlc &&
+          other.deleted == this.deleted &&
+          other.nodeId == this.nodeId &&
+          other.needsId == this.needsId);
+}
+
+class NodeDependenciesCompanion extends UpdateCompanion<NodeDependency> {
+  final Value<String> id;
+  final Value<String> spaceId;
+  final Value<DateTime> createdAt;
+  final Value<String> createdBy;
+  final Value<String> updatedBy;
+  final Value<String> hlc;
+  final Value<bool> deleted;
+  final Value<String> nodeId;
+  final Value<String> needsId;
+  final Value<int> rowid;
+  const NodeDependenciesCompanion({
+    this.id = const Value.absent(),
+    this.spaceId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.updatedBy = const Value.absent(),
+    this.hlc = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.nodeId = const Value.absent(),
+    this.needsId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  NodeDependenciesCompanion.insert({
+    required String id,
+    required String spaceId,
+    required DateTime createdAt,
+    required String createdBy,
+    required String updatedBy,
+    required String hlc,
+    this.deleted = const Value.absent(),
+    required String nodeId,
+    required String needsId,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       spaceId = Value(spaceId),
+       createdAt = Value(createdAt),
+       createdBy = Value(createdBy),
+       updatedBy = Value(updatedBy),
+       hlc = Value(hlc),
+       nodeId = Value(nodeId),
+       needsId = Value(needsId);
+  static Insertable<NodeDependency> custom({
+    Expression<String>? id,
+    Expression<String>? spaceId,
+    Expression<DateTime>? createdAt,
+    Expression<String>? createdBy,
+    Expression<String>? updatedBy,
+    Expression<String>? hlc,
+    Expression<bool>? deleted,
+    Expression<String>? nodeId,
+    Expression<String>? needsId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (spaceId != null) 'space_id': spaceId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (createdBy != null) 'created_by': createdBy,
+      if (updatedBy != null) 'updated_by': updatedBy,
+      if (hlc != null) 'hlc': hlc,
+      if (deleted != null) 'deleted': deleted,
+      if (nodeId != null) 'node_id': nodeId,
+      if (needsId != null) 'needs_id': needsId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  NodeDependenciesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? spaceId,
+    Value<DateTime>? createdAt,
+    Value<String>? createdBy,
+    Value<String>? updatedBy,
+    Value<String>? hlc,
+    Value<bool>? deleted,
+    Value<String>? nodeId,
+    Value<String>? needsId,
+    Value<int>? rowid,
+  }) {
+    return NodeDependenciesCompanion(
+      id: id ?? this.id,
+      spaceId: spaceId ?? this.spaceId,
+      createdAt: createdAt ?? this.createdAt,
+      createdBy: createdBy ?? this.createdBy,
+      updatedBy: updatedBy ?? this.updatedBy,
+      hlc: hlc ?? this.hlc,
+      deleted: deleted ?? this.deleted,
+      nodeId: nodeId ?? this.nodeId,
+      needsId: needsId ?? this.needsId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (spaceId.present) {
+      map['space_id'] = Variable<String>(spaceId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (updatedBy.present) {
+      map['updated_by'] = Variable<String>(updatedBy.value);
+    }
+    if (hlc.present) {
+      map['hlc'] = Variable<String>(hlc.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (nodeId.present) {
+      map['node_id'] = Variable<String>(nodeId.value);
+    }
+    if (needsId.present) {
+      map['needs_id'] = Variable<String>(needsId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NodeDependenciesCompanion(')
+          ..write('id: $id, ')
+          ..write('spaceId: $spaceId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('updatedBy: $updatedBy, ')
+          ..write('hlc: $hlc, ')
+          ..write('deleted: $deleted, ')
+          ..write('nodeId: $nodeId, ')
+          ..write('needsId: $needsId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ChangeLogTable extends ChangeLog
     with TableInfo<$ChangeLogTable, ChangeOp> {
   @override
@@ -17717,6 +18344,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $UserSettingsTable userSettings = $UserSettingsTable(this);
   late final $CounterTicksTable counterTicks = $CounterTicksTable(this);
   late final $LogEntriesTable logEntries = $LogEntriesTable(this);
+  late final $NodeDependenciesTable nodeDependencies = $NodeDependenciesTable(
+    this,
+  );
   late final $ChangeLogTable changeLog = $ChangeLogTable(this);
   late final $DevicesTable devices = $DevicesTable(this);
   late final $PendingUnknownOpsTable pendingUnknownOps =
@@ -17797,6 +18427,14 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'counter_ticks_node',
     'CREATE INDEX counter_ticks_node ON counter_ticks (node_id, occurrence_date)',
   );
+  late final Index nodeDependenciesNode = Index(
+    'node_dependencies_node',
+    'CREATE INDEX node_dependencies_node ON node_dependencies (node_id)',
+  );
+  late final Index nodeDependenciesNeeds = Index(
+    'node_dependencies_needs',
+    'CREATE INDEX node_dependencies_needs ON node_dependencies (needs_id)',
+  );
   late final Index logEntriesNode = Index(
     'log_entries_node',
     'CREATE INDEX log_entries_node ON log_entries (node_id, log_id)',
@@ -17844,6 +18482,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     userSettings,
     counterTicks,
     logEntries,
+    nodeDependencies,
     changeLog,
     devices,
     pendingUnknownOps,
@@ -17866,6 +18505,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     activityNode,
     todayEntriesDate,
     counterTicksNode,
+    nodeDependenciesNode,
+    nodeDependenciesNeeds,
     logEntriesNode,
     occurrenceCompletionsNode,
     changeLogHlc,
@@ -17920,6 +18561,7 @@ typedef $$NodesTableCreateCompanionBuilder = NodesCompanion Function({
   Value<DateTime?> completedAt,
   Value<int?> priority,
   Value<int?> estimateMinutes,
+  Value<bool> deadlineAuto,
   Value<DateTime?> startAt,
   Value<DateTime?> endAt,
   Value<String?> timeZone,
@@ -17962,6 +18604,7 @@ typedef $$NodesTableUpdateCompanionBuilder = NodesCompanion Function({
   Value<DateTime?> completedAt,
   Value<int?> priority,
   Value<int?> estimateMinutes,
+  Value<bool> deadlineAuto,
   Value<DateTime?> startAt,
   Value<DateTime?> endAt,
   Value<String?> timeZone,
@@ -18088,6 +18731,11 @@ class $$NodesTableFilterComposer extends Composer<_$AppDatabase, $NodesTable> {
 
   ColumnFilters<int> get estimateMinutes => $composableBuilder(
     column: $table.estimateMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deadlineAuto => $composableBuilder(
+    column: $table.deadlineAuto,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18298,6 +18946,11 @@ class $$NodesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get deadlineAuto => $composableBuilder(
+    column: $table.deadlineAuto,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get startAt => $composableBuilder(
     column: $table.startAt,
     builder: (column) => ColumnOrderings(column),
@@ -18473,6 +19126,11 @@ class $$NodesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get deadlineAuto => $composableBuilder(
+    column: $table.deadlineAuto,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get startAt =>
       $composableBuilder(column: $table.startAt, builder: (column) => column);
 
@@ -18604,6 +19262,7 @@ class $$NodesTableTableManager
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<int?> priority = const Value.absent(),
                 Value<int?> estimateMinutes = const Value.absent(),
+                Value<bool> deadlineAuto = const Value.absent(),
                 Value<DateTime?> startAt = const Value.absent(),
                 Value<DateTime?> endAt = const Value.absent(),
                 Value<String?> timeZone = const Value.absent(),
@@ -18645,6 +19304,7 @@ class $$NodesTableTableManager
                 completedAt: completedAt,
                 priority: priority,
                 estimateMinutes: estimateMinutes,
+                deadlineAuto: deadlineAuto,
                 startAt: startAt,
                 endAt: endAt,
                 timeZone: timeZone,
@@ -18688,6 +19348,7 @@ class $$NodesTableTableManager
                 Value<DateTime?> completedAt = const Value.absent(),
                 Value<int?> priority = const Value.absent(),
                 Value<int?> estimateMinutes = const Value.absent(),
+                Value<bool> deadlineAuto = const Value.absent(),
                 Value<DateTime?> startAt = const Value.absent(),
                 Value<DateTime?> endAt = const Value.absent(),
                 Value<String?> timeZone = const Value.absent(),
@@ -18729,6 +19390,7 @@ class $$NodesTableTableManager
                 completedAt: completedAt,
                 priority: priority,
                 estimateMinutes: estimateMinutes,
+                deadlineAuto: deadlineAuto,
                 startAt: startAt,
                 endAt: endAt,
                 timeZone: timeZone,
@@ -25665,6 +26327,297 @@ typedef $$LogEntriesTableProcessedTableManager =
       LogEntry,
       PrefetchHooks Function()
     >;
+typedef $$NodeDependenciesTableCreateCompanionBuilder =
+    NodeDependenciesCompanion Function({
+      required String id,
+      required String spaceId,
+      required DateTime createdAt,
+      required String createdBy,
+      required String updatedBy,
+      required String hlc,
+      Value<bool> deleted,
+      required String nodeId,
+      required String needsId,
+      Value<int> rowid,
+    });
+typedef $$NodeDependenciesTableUpdateCompanionBuilder =
+    NodeDependenciesCompanion Function({
+      Value<String> id,
+      Value<String> spaceId,
+      Value<DateTime> createdAt,
+      Value<String> createdBy,
+      Value<String> updatedBy,
+      Value<String> hlc,
+      Value<bool> deleted,
+      Value<String> nodeId,
+      Value<String> needsId,
+      Value<int> rowid,
+    });
+
+class $$NodeDependenciesTableFilterComposer
+    extends Composer<_$AppDatabase, $NodeDependenciesTable> {
+  $$NodeDependenciesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get spaceId => $composableBuilder(
+    column: $table.spaceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hlc => $composableBuilder(
+    column: $table.hlc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nodeId => $composableBuilder(
+    column: $table.nodeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get needsId => $composableBuilder(
+    column: $table.needsId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NodeDependenciesTableOrderingComposer
+    extends Composer<_$AppDatabase, $NodeDependenciesTable> {
+  $$NodeDependenciesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get spaceId => $composableBuilder(
+    column: $table.spaceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedBy => $composableBuilder(
+    column: $table.updatedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hlc => $composableBuilder(
+    column: $table.hlc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nodeId => $composableBuilder(
+    column: $table.nodeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get needsId => $composableBuilder(
+    column: $table.needsId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NodeDependenciesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NodeDependenciesTable> {
+  $$NodeDependenciesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get spaceId =>
+      $composableBuilder(column: $table.spaceId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedBy =>
+      $composableBuilder(column: $table.updatedBy, builder: (column) => column);
+
+  GeneratedColumn<String> get hlc =>
+      $composableBuilder(column: $table.hlc, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
+
+  GeneratedColumn<String> get nodeId =>
+      $composableBuilder(column: $table.nodeId, builder: (column) => column);
+
+  GeneratedColumn<String> get needsId =>
+      $composableBuilder(column: $table.needsId, builder: (column) => column);
+}
+
+class $$NodeDependenciesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NodeDependenciesTable,
+          NodeDependency,
+          $$NodeDependenciesTableFilterComposer,
+          $$NodeDependenciesTableOrderingComposer,
+          $$NodeDependenciesTableAnnotationComposer,
+          $$NodeDependenciesTableCreateCompanionBuilder,
+          $$NodeDependenciesTableUpdateCompanionBuilder,
+          (
+            NodeDependency,
+            BaseReferences<
+              _$AppDatabase,
+              $NodeDependenciesTable,
+              NodeDependency
+            >,
+          ),
+          NodeDependency,
+          PrefetchHooks Function()
+        > {
+  $$NodeDependenciesTableTableManager(
+    _$AppDatabase db,
+    $NodeDependenciesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NodeDependenciesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NodeDependenciesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NodeDependenciesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> spaceId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<String> updatedBy = const Value.absent(),
+                Value<String> hlc = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
+                Value<String> nodeId = const Value.absent(),
+                Value<String> needsId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => NodeDependenciesCompanion(
+                id: id,
+                spaceId: spaceId,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedBy: updatedBy,
+                hlc: hlc,
+                deleted: deleted,
+                nodeId: nodeId,
+                needsId: needsId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String spaceId,
+                required DateTime createdAt,
+                required String createdBy,
+                required String updatedBy,
+                required String hlc,
+                Value<bool> deleted = const Value.absent(),
+                required String nodeId,
+                required String needsId,
+                Value<int> rowid = const Value.absent(),
+              }) => NodeDependenciesCompanion.insert(
+                id: id,
+                spaceId: spaceId,
+                createdAt: createdAt,
+                createdBy: createdBy,
+                updatedBy: updatedBy,
+                hlc: hlc,
+                deleted: deleted,
+                nodeId: nodeId,
+                needsId: needsId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NodeDependenciesTable, NodeDependency>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $NodeDependenciesTable,
+                    NodeDependency
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NodeDependenciesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NodeDependenciesTable,
+      NodeDependency,
+      $$NodeDependenciesTableFilterComposer,
+      $$NodeDependenciesTableOrderingComposer,
+      $$NodeDependenciesTableAnnotationComposer,
+      $$NodeDependenciesTableCreateCompanionBuilder,
+      $$NodeDependenciesTableUpdateCompanionBuilder,
+      (
+        NodeDependency,
+        BaseReferences<_$AppDatabase, $NodeDependenciesTable, NodeDependency>,
+      ),
+      NodeDependency,
+      PrefetchHooks Function()
+    >;
 typedef $$ChangeLogTableCreateCompanionBuilder = ChangeLogCompanion Function({
   required String opId,
   required String spaceId,
@@ -26400,6 +27353,8 @@ class $AppDatabaseManager {
       $$CounterTicksTableTableManager(_db, _db.counterTicks);
   $$LogEntriesTableTableManager get logEntries =>
       $$LogEntriesTableTableManager(_db, _db.logEntries);
+  $$NodeDependenciesTableTableManager get nodeDependencies =>
+      $$NodeDependenciesTableTableManager(_db, _db.nodeDependencies);
   $$ChangeLogTableTableManager get changeLog =>
       $$ChangeLogTableTableManager(_db, _db.changeLog);
   $$DevicesTableTableManager get devices =>

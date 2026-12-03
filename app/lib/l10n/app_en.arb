@@ -2000,5 +2000,55 @@
       }
     }
   },
-  "tagInherited": "Passed down from an item above; change it there"
+  "tagInherited": "Passed down from an item above; change it there",
+  "priority": "Priority",
+  "priorityHigh": "High",
+  "priorityNormal": "Normal",
+  "priorityLow": "Low",
+  "needsFirst": "Needs first",
+  "neededBy": "Needed by",
+  "needsFirstAdd": "Add a task to finish first",
+  "needsFirstPick": "Needs first…",
+  "needsFirstRemove": "Doesn't need this",
+  "needsFirstRefused": "Can't: that task already needs this one (or it is this one).",
+  "needsFirstLate": "{task} is due {due} · move to {wanted}",
+  "@needsFirstLate": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      },
+      "due": {
+        "type": "String"
+      },
+      "wanted": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingOn": "Waiting on: {tasks}",
+  "@waitingOn": {
+    "placeholders": {
+      "tasks": {
+        "type": "String"
+      }
+    }
+  },
+  "estimateAsk": "How long will {task} take?",
+  "@estimateAsk": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  },
+  "estimateSkip": "Skip",
+  "estimateNone": "No estimate",
+  "priorityIs": "Priority: {level}",
+  "@priorityIs": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  }
 }

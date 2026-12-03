@@ -32,6 +32,7 @@ void main() {
     15,
     16,
     17,
+    18,
   ]) {
     test(
       'upgrading v$from to the current version gives exactly its schema',

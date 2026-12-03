@@ -1,63 +1,45 @@
-Goal 1: Tools to construct the Today View
-The today view can't be flooded with every undated task, and needs to have some cognizance of order. 
+New UI Features
 
-Ideally what I would like to see would be something like:
+Problem: In today view tasks are grouped by parent, and must be manually ordered. They have no cognizance of when they can be done, or in what order.
+This makes it very hard to determine what the 'next thing to do' is, or to logically split up similar tasks (e.g. Mindfulness xcercise in the morning and evening)
 
-- Morning routine 45 mins
--- Make bed
--- Drink water
--- Breakfast
--- News 10 mins
--- Puzzles 10 mins
+In the calendar the user should be able to not just add a task, but add a block of time that contains tasks. 
+A block of time (think of better name) can have it's own title and is attached to a search criteria for population.
+For example the user might make a 'Work' block that will be populated with tasks from #work tags, a 'Project flow time' task that pulls from a parent task, or a 'mindfullness' block that pulls from mindfullness value tasks. 
+Blocks of time should be able to recur on the same cadences as tasks. 
 
-- Plan day (15 mins)
-
-- Excercise 30 mins
--- Run 2 miles (30 mins)
-
-- Apply for jobs (2 hours)
--- Revisit strategy (15 mins)
--- Find new priority applications (30 mins)
--- Apply (75 mins)
---- Posting 1 (30 mins)
---- Posting 2 (30 mins)
---- Posting 3 (30 mins)
-
-- 2:00 call client
-
-- Work 2 hours (Tasks from #work rather than a parent task)
--- Project 1
---- High priority non-concrete task (goal is to flesh out the task, 20 mins)
---- Feature 1 (30 mins)
---- Feature 2 (20 mins)
--- Project 2 
---- Feature 1 (30 mins)
-
-- dinner
--- Shop for dinner 
--- recipe
-
-# Chores
-- Laundary
-- Clean room
-- Clean bathroom
-- Feed cat 
-
-# Free time
-- Read
-- Watch two episodes
-- Play game 1 hour
-- Drink counter
+Only tasks with specific times associated with them show up automatically in the calendar, not recurring tasks without a time.
+("All day" being different from "sometime today")
 
 
-Observations:
-Some tasks can be done whenever
-Some tasks should be prioritized during scheduled blocks
-Some blocks the first task should be to organize
+To populate a block of time the user needs to see the items associated with the search criteria. 
+'Today view' turns into 'Tasks.' This is a view from which a schedule can be populated. If the user is coming from a calendar time block it auto-filters based on the criteria. 
+By default the 'tasks' has the same list as 'today view' but with the active filter defaulted.  
 
-Workflow -When I wake up in the morning I see the morning tasks, including scheduling my day.
-- I get notifications for these
-- I can see calendar events and can move blocks to accomodate them
-- When I reach a block, if active tasks don't fill it, it also includes a planning task. 
+Consider merging the tree view with the 'tasks' view, if they hold much of hte same info with different filters/
 
-At any point I can request a tasks that gets slotted, potentially breaking up a block.
+After a calendar time block brings the user to options in the 'tasks' view they can pick tasks to fill it. They can filter how they want after that and add tasks outside the block scope if they want.
+Maybe have a default 'review/add tasks' task if a time block is not filled?
+
+Important context for arranging tasks like this:
+* Time estimate
+* Priority
+* In progress
+* Task dependencies
+
+We should prompt the user harder to add a time estimate to tasks and a priority. Tasks with interaction (time logged, etc) should automatically be active. 
+Then when the user comes to look at what is new in their #work task they can see active and unfinished tasks, high priority tasks, tasks with close deadlines
+and tasks which don't depend on others or depend on another task in the list at the top and slot them into the time block.
+This also opens the possibility to autopopulate tasks, at the very least a get a random task as in the today view. 
+
+(Note the complexity of tasks with dependencies and deadlines. We'd want the dependencies to have a stricter deadline.)
+Example workflows:
+
+I make a morning routine block. I put repeating tasks to take my meds, drink water, make my bed, and brush my teeth in it. It appears at the same time every morning firs thing. (It would be neat to attach this to an alarm function.)
+I make a work block of 3 hours. The first task is to fill it, so I look at #work in task view. I can navigate, and choose at each level whether I want to see the full tree from here or just concrete tasks. 
+Once the block is filled I can then move back to the 'tasks' view to see the current tasks in the block. 
+I make a 'dinner' task, and schedule it for Friday. It requires a shopping trip so I add another task under #errands that is a prerequisite. On thursday shopping is slotted into a #errands block.
+
+
+With an increasingly calendar based UI we probably need notifications for calendar event/block start/end. 
+

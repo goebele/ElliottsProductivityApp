@@ -8,6 +8,7 @@ import '../domain/review.dart' show formatMinutes;
 import '../domain/time_tracking.dart';
 import '../l10n/app_localizations.dart';
 import '../providers.dart';
+import 'labels.dart';
 import 'property_rows.dart';
 
 /// Estimates, tracked time and progress on an item (DESIGN.md §6.15–16).
@@ -116,7 +117,7 @@ class TimeChips extends ConsumerWidget {
   Future<void> _editEstimate(BuildContext context, WidgetRef ref) async {
     final minutes = await showDialog<int?>(
       context: context,
-      builder: (_) => _EstimateDialog(current: node.estimateMinutes),
+      builder: (_) => EstimateDialog(current: node.estimateMinutes),
     );
     if (minutes == null) return;
     await (await ref.read(nodeRepositoryProvider.future))
@@ -124,15 +125,39 @@ class TimeChips extends ConsumerWidget {
   }
 }
 
-class _EstimateDialog extends StatefulWidget {
-  const _EstimateDialog({this.current});
-  final int? current;
-
-  @override
-  State<_EstimateDialog> createState() => _EstimateDialogState();
+/// Planning a task without an estimate asks for one (§6.18): "How long
+/// will Feature 1 take?", with Skip. Nothing is asked if it has one.
+Future<void> askEstimate(
+  BuildContext context,
+  NodeRepository repo,
+  Node node,
+) async {
+  if (node.estimateMinutes != null || !node.type.isItem) return;
+  final l10n = AppLocalizations.of(context);
+  final minutes = await showDialog<int?>(
+    context: context,
+    builder: (_) => EstimateDialog(
+      title: l10n.estimateAsk(l10n.titleOrUntitled(node.title)),
+      cancelLabel: l10n.estimateSkip,
+    ),
+  );
+  if (minutes != null && minutes > 0) {
+    await repo.setEstimate(node.id, minutes);
+  }
 }
 
-class _EstimateDialogState extends State<_EstimateDialog> {
+/// Presets (15m … 8h) or minutes typed. Pops the minutes, or null.
+class EstimateDialog extends StatefulWidget {
+  const EstimateDialog({super.key, this.current, this.title, this.cancelLabel});
+  final int? current;
+  final String? title;
+  final String? cancelLabel;
+
+  @override
+  State<EstimateDialog> createState() => _EstimateDialogState();
+}
+
+class _EstimateDialogState extends State<EstimateDialog> {
   static const presets = [15, 30, 45, 60, 90, 120, 240, 480];
   late final _custom = TextEditingController(
     text: widget.current == null ? '' : '${widget.current}',
@@ -148,7 +173,7 @@ class _EstimateDialogState extends State<_EstimateDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return AlertDialog(
-      title: Text(l10n.estimateTitle),
+      title: Text(widget.title ?? l10n.estimateTitle),
       content: SizedBox(
         width: 360,
         child: Column(
@@ -183,7 +208,10 @@ class _EstimateDialogState extends State<_EstimateDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+          child: Text(
+            widget.cancelLabel ??
+                MaterialLocalizations.of(context).cancelButtonLabel,
+          ),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, int.tryParse(_custom.text)),

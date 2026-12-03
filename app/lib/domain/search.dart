@@ -246,7 +246,9 @@ class SearchService {
         return false;
       }
       if (filters.hasFiles && !ctx.filesOn.contains(s.id)) return false;
-      if (statuses.isNotEmpty && !statuses.contains(s.status)) return false;
+      if (statuses.isNotEmpty && !statuses.contains(ctx.statusOf(s))) {
+        return false;
+      }
       if (from != null || to != null) {
         final due = s.dueDate;
         if (due == null) return false;
@@ -433,6 +435,13 @@ class _Context {
             .get()) {
       if (l.targetId != null) (linksTo[l.targetId!] ??= []).add(l.fromNodeId);
     }
+    // Waiting (§6.18): needs an unfinished live item first.
+    final waiting = <String>{
+      for (final d in await (db.select(
+        db.nodeDependencies,
+      )..where((d) => d.deleted.equals(false))).get())
+        if (nodes[d.needsId] case final p? when !isFinished(p.status)) d.nodeId,
+    };
     return _Context(
         nodes,
         placedUnder,
@@ -444,7 +453,8 @@ class _Context {
       )
       ..filesOn.addAll(filesOn)
       ..fileLinks.addAll(fileLinks)
-      ..passedOn.addAll(passedOn);
+      ..passedOn.addAll(passedOn)
+      ..waiting.addAll(waiting);
   }
 
   final Map<String, Node> nodes;
@@ -457,6 +467,16 @@ class _Context {
 
   /// Items with live files.
   final filesOn = <String>{};
+
+  /// Items that need something unfinished done first (§6.18).
+  final waiting = <String>{};
+
+  /// [n]'s status as shown: Waiting while it needs something first.
+  NodeStatus statusOf(Node n) =>
+      waiting.contains(n.id) &&
+          (n.status == NodeStatus.open || n.status == NodeStatus.active)
+      ? NodeStatus.waiting
+      : n.status;
 
   /// Item → the tags it passes down to everything below (§6.14).
   final passedOn = <String, Set<String>>{};

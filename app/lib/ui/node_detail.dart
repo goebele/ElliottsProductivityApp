@@ -19,6 +19,7 @@ import 'markdown.dart';
 import 'node_links.dart';
 import 'notes_column.dart';
 import 'peek.dart';
+import 'planning_ui.dart';
 import 'property_rows.dart';
 import 'tags.dart';
 import 'timer.dart';
@@ -415,6 +416,7 @@ class _DetailState extends ConsumerState<_Detail> {
                   ),
                   const SizedBox(width: 8),
                   StatusChip(node: node),
+                  PriorityChip(node: node),
                 ],
               ),
             ),
@@ -519,6 +521,7 @@ class _DetailState extends ConsumerState<_Detail> {
         label: l10n.rowWhen,
         child: NodeAddOns(node: node),
       ),
+      NeedsFirstRows(node: node, onOpen: onOpen),
       PropertyRow(
         label: l10n.rowTime,
         child: TimeChips(

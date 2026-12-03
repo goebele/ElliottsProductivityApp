@@ -200,6 +200,7 @@ class CompletionService {
         deleted: const Value(false),
       ),
     );
+    await _nodes.markWorkedOn(nodeId);
     await evaluate(nodeId, today: today);
     return id;
   }
@@ -376,6 +377,7 @@ class CompletionService {
         deleted: const Value(false),
       ),
     );
+    if (delta > 0) await _nodes.markWorkedOn(nodeId);
     await evaluate(nodeId, today: today);
   }
 

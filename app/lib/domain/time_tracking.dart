@@ -259,6 +259,7 @@ class TimeRepository {
         deleted: const Value(false),
       ),
     );
+    await _nodes.markWorkedOn(nodeId);
     return id;
   }
 
@@ -318,6 +319,7 @@ class TimeRepository {
         at: end,
       );
     }
+    await _nodes.markWorkedOn(nodeId);
     await _nodes.completion.evaluate(nodeId);
     return id;
   }

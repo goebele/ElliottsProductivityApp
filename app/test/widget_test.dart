@@ -672,10 +672,12 @@ void main() {
     await settle(tester);
     await tester.tap(find.widgetWithText(StatusChip, 'Open'));
     await settle(tester);
-    await tester.tap(find.widgetWithText(MenuItemButton, 'Waiting'));
+    // Waiting comes from "needs first" (§6.18): not offered.
+    expect(find.widgetWithText(MenuItemButton, 'Waiting'), findsNothing);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Active'));
     await settle(tester);
-    expect((await env.nodes.get(taskId))!.status, NodeStatus.waiting);
-    expect(find.widgetWithText(StatusChip, 'Waiting'), findsOneWidget);
+    expect((await env.nodes.get(taskId))!.status, NodeStatus.active);
+    expect(find.widgetWithText(StatusChip, 'Active'), findsOneWidget);
     await stopApp(tester);
   });
 
@@ -693,9 +695,10 @@ void main() {
 
     await tester.tap(inTree('Call plumber'), buttons: kSecondaryButton);
     await settle(tester);
-    for (final s in ['Open', 'Active', 'Waiting', 'Done', 'Dropped']) {
+    for (final s in ['Open', 'Active', 'Done', 'Dropped']) {
       expect(find.widgetWithText(MenuItemButton, s), findsOneWidget);
     }
+    expect(find.widgetWithText(MenuItemButton, 'Waiting'), findsNothing);
     await tester.tap(find.widgetWithText(MenuItemButton, 'Active'));
     await settle(tester);
     expect((await env.nodes.get(taskId))!.status, NodeStatus.active);
@@ -2482,9 +2485,20 @@ void main() {
     await settle(tester);
     await tester.tap(find.widgetWithText(MenuItemButton, 'Add to Today'));
     await settle(tester);
+    // No estimate yet: it asks (§6.18).
+    expect(find.text('How long will Read book take?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, '30m'));
+    await settle(tester);
     await tester.tap(find.widgetWithText(ListTile, 'Today'));
     await settle(tester);
     expect(onToday('Read book'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TodayPage),
+        matching: find.textContaining('30m'),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('Added by you'), findsOneWidget);
 
     // Routines off: Water plants goes.
@@ -3517,6 +3531,100 @@ void main() {
     await tester.tap(find.text('#diy · from Paint'));
     await settle(tester);
     expect(titleField('Paint'), findsOneWidget);
+    await stopApp(tester);
+  });
+
+  // ------------------------------------------------- planning facts (§6.18)
+
+  testWidgets('needs first: pick a task; Waiting until it is done', (
+    tester,
+  ) async {
+    late String dinner, shop;
+    await startApp(
+      tester,
+      size: wide,
+      seed: (env) async {
+        dinner = await env.nodes.create(title: 'Dinner');
+        shop = await env.nodes.create(title: 'Shop for dinner');
+      },
+    );
+    await tester.tap(inTree('Dinner'));
+    await settle(tester);
+    expect(find.text('Needs first'), findsOneWidget);
+    await tester.tap(find.byTooltip('Add a task to finish first'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    expect(find.text('Needs first…'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search titles and text'),
+      'shop',
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    await tester.tap(find.widgetWithText(ListTile, 'Shop for dinner'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    expect(find.widgetWithText(InputChip, 'Shop for dinner'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Waiting'), findsOneWidget);
+    expect(find.byTooltip('Waiting on: Shop for dinner'), findsOneWidget);
+
+    // The other side: "Needed by".
+    await tester.tap(inTree('Shop for dinner'));
+    await settle(tester);
+    expect(find.text('Needed by'), findsOneWidget);
+    expect(find.widgetWithText(ActionChip, 'Dinner'), findsOneWidget);
+
+    // Done: Dinner no longer waits.
+    await tester.tap(find.widgetWithText(StatusChip, 'Open'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'Done'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    expect(
+      (await tester.runAsync(() => env.nodes.get(shop)))!.status,
+      NodeStatus.done,
+    );
+    await tester.tap(inTree('Dinner'));
+    await settle(tester);
+    expect(find.widgetWithText(StatusChip, 'Open'), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Waiting'), findsNothing);
+    expect(
+      await tester.runAsync(() => env.nodes.dependencies.prerequisites(dinner)),
+      hasLength(1),
+    );
+    await stopApp(tester);
+  });
+
+  testWidgets('priority: the flag by the status sets High, Normal or Low', (
+    tester,
+  ) async {
+    late String id;
+    await startApp(
+      tester,
+      size: wide,
+      seed: (env) async {
+        id = await env.nodes.create(title: 'Taxes');
+      },
+    );
+    await tester.tap(inTree('Taxes'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Priority: Normal'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(MenuItemButton, 'High'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await settle(tester);
+    expect((await tester.runAsync(() => env.nodes.get(id)))!.priority, 1);
+    expect(find.byTooltip('Priority: High'), findsOneWidget);
     await stopApp(tester);
   });
 }

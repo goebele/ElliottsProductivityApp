@@ -3591,6 +3591,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Passed down from an item above; change it there'**
   String get tagInherited;
+
+  /// No description provided for @priority.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority'**
+  String get priority;
+
+  /// No description provided for @priorityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get priorityHigh;
+
+  /// No description provided for @priorityNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get priorityNormal;
+
+  /// No description provided for @priorityLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get priorityLow;
+
+  /// No description provided for @needsFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs first'**
+  String get needsFirst;
+
+  /// No description provided for @neededBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Needed by'**
+  String get neededBy;
+
+  /// No description provided for @needsFirstAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a task to finish first'**
+  String get needsFirstAdd;
+
+  /// No description provided for @needsFirstPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs first…'**
+  String get needsFirstPick;
+
+  /// No description provided for @needsFirstRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Doesn\'t need this'**
+  String get needsFirstRemove;
+
+  /// No description provided for @needsFirstRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t: that task already needs this one (or it is this one).'**
+  String get needsFirstRefused;
+
+  /// No description provided for @needsFirstLate.
+  ///
+  /// In en, this message translates to:
+  /// **'{task} is due {due} · move to {wanted}'**
+  String needsFirstLate(String task, String due, String wanted);
+
+  /// No description provided for @waitingOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting on: {tasks}'**
+  String waitingOn(String tasks);
+
+  /// No description provided for @estimateAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'How long will {task} take?'**
+  String estimateAsk(String task);
+
+  /// No description provided for @estimateSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get estimateSkip;
+
+  /// No description provided for @estimateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No estimate'**
+  String get estimateNone;
+
+  /// No description provided for @priorityIs.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority: {level}'**
+  String priorityIs(String level);
 }
 
 class _AppLocalizationsDelegate

@@ -2268,4 +2268,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tagInherited => 'Passed down from an item above; change it there';
+
+  @override
+  String get priority => 'Priority';
+
+  @override
+  String get priorityHigh => 'High';
+
+  @override
+  String get priorityNormal => 'Normal';
+
+  @override
+  String get priorityLow => 'Low';
+
+  @override
+  String get needsFirst => 'Needs first';
+
+  @override
+  String get neededBy => 'Needed by';
+
+  @override
+  String get needsFirstAdd => 'Add a task to finish first';
+
+  @override
+  String get needsFirstPick => 'Needs first…';
+
+  @override
+  String get needsFirstRemove => 'Doesn\'t need this';
+
+  @override
+  String get needsFirstRefused =>
+      'Can\'t: that task already needs this one (or it is this one).';
+
+  @override
+  String needsFirstLate(String task, String due, String wanted) {
+    return '$task is due $due · move to $wanted';
+  }
+
+  @override
+  String waitingOn(String tasks) {
+    return 'Waiting on: $tasks';
+  }
+
+  @override
+  String estimateAsk(String task) {
+    return 'How long will $task take?';
+  }
+
+  @override
+  String get estimateSkip => 'Skip';
+
+  @override
+  String get estimateNone => 'No estimate';
+
+  @override
+  String priorityIs(String level) {
+    return 'Priority: $level';
+  }
 }

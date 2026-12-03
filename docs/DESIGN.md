@@ -1,6 +1,18 @@
 # Elliott's Productivity App — Design Doc
 
-**Status:** Draft v0.26 · **Last updated:** 2026-11-19 · **Owners:** Elliott, Claude
+**Status:** Draft v0.27 · **Last updated:** 2026-12-03 · **Owners:** Elliott, Claude
+
+> **v0.27 (day planning, phase 1):** Planning facts on tasks (§6.18).
+> **Priority** is High / Normal / Low (a flag by the status). Tracking
+> time, a count, a tick, a log or finishing a subtask makes an Open task
+> **Active by itself**, and the Open items above it too. **Needs first**
+> links a task to tasks to finish before it; until they are done it
+> shows **Waiting** (Waiting is no longer picked from the menu). A
+> prerequisite with no deadline of its own gets one the day before the
+> task that needs it, down the chain. Planning a task with no estimate
+> asks "How long will … take?". Schema v19 (`node_dependencies`,
+> `nodes.deadline_auto`). The plan for the remaining phases is in
+> `docs/Day planning plan.md`.
 
 > **v0.26 (UI polish):** A tag on an item can be **passed down to its
 > sub-items**: right-click its chip (long-press on phones) and tick **Pass
@@ -395,13 +407,14 @@ lists, routines or events.
 | `body_md` | Markdown text: an item's **description**, or a note's content (may be empty) |
 | `body_format` | `md_lww` in v1. Leaves room for a CRDT note format later. |
 | `child_view` | `panels · checklist · steps`; `NULL` = `panels`. Picked with the view switcher by the Items heading. Personal overrides go in `node_user_prefs`. |
-| `status` | `open · active · waiting · done · dropped` |
+| `status` | `open · active · waiting · done · dropped`. Active is set by itself on the first work (§6.18). Waiting is shown from `node_dependencies`, not picked; a stored `waiting` from before v0.27 is kept. |
 | `completed_by` | The user who completed it (non-recurring nodes) |
-| `priority` | Optional 1–4 |
+| `priority` | High = 1, Normal = `NULL`, Low = 3 (v0.27; 2 reads as Normal, 4 as Low) |
 | `estimate_minutes` | Optional time estimate |
 | `start_at` / `end_at` | Events and time blocks (UTC + timezone ID) |
 | `due_at` | Deadline with a time of day |
 | `due_date` | All-day deadline, `YYYY-MM-DD` (what the UI sets in v1) |
+| `deadline_auto` | (v19) `due_date` was set from a task that needs this one (§6.18) and follows it. Setting a deadline by hand clears it. |
 | `rrule` | RRULE string, for routines and recurring events. All descendants repeat with it (D24), unless they are an exclusive set (D36). |
 | `repeat_start` | First day of the repeat series, `YYYY-MM-DD`. Intervals count from it (which weeks "every 2 weeks" means). Null = the day the node was created. |
 | `exclusive_children` | Children take turns, one per occurrence (D36). Only meaningful with `rrule`. |
@@ -422,6 +435,10 @@ lists, routines or events.
 
 **`node_assignees`** *(shared)* — `node_id, user_id`. **No rows means anyone
 can do it** (the default).
+
+**`node_dependencies`** *(v19)* — `node_id, needs_id`: `node_id` needs
+`needs_id` finished first (§6.18). Pair ids, like `node_tags`. Loops are
+refused when adding.
 
 **`placements`** *(personal)* — extra places a node appears **for you only**.
 `node_id, parent_node_id (NULL = top level), sort_key`
@@ -1489,6 +1506,42 @@ Room-level "location" with no extra hardware: you just need paper.
   shows the household's kitchen tasks.
 - **Later:** geofences (stores), Wi-Fi network (home or work), Bluetooth device
   (car), and "at my PC" contexts.
+
+### 6.18 Planning facts (v0.27)
+Phase 1 of `docs/Day planning plan.md`: what planning needs to know about
+a task.
+
+- **Priority:** High / Normal / Low. On the task page it is a flag icon
+  after the status chip (a faint outline for Normal); the menu sets it.
+  Lists and Today show a red flag for High and a grey arrow for Low.
+- **Active by itself:** tracking time (timer or entered), a counter tick,
+  a log, or finishing a subtask or box makes an Open item Active, and
+  each Open item above it, stopping at the first that is neither Open nor
+  Active. Repeating items are left alone (their state is per
+  occurrence). Open can still be picked by hand; the next work sets it
+  back to Active.
+- **Needs first:** a row on the task page lists tasks to finish before
+  this one; + picks one with the link picker (items only), ✕ removes it.
+  A link that would make a loop, or to itself, is refused with a message.
+  The other side shows **Needed by**.
+- **Waiting:** an Open or Active task with an unfinished prerequisite
+  shows Waiting, with "Waiting on: …" as the chip's tooltip and in
+  Today's subtitle. Search's Waiting filter finds it. Finishing (or
+  dropping) the last prerequisite ends it at once. Waiting is not in the
+  status menu.
+- **Automatic deadlines:** a prerequisite with no deadline of its own
+  gets the day before the earliest deadline of the unfinished tasks that
+  need it (`deadline_auto`), and so on down the chain. It follows them as
+  they change, and goes when nothing needs it. A deadline set by hand is
+  kept; if it is too late, the Needs first row shows a warning chip
+  ("Shop is due Dec 20 · move to Dec 14") that moves it.
+- **Estimates when planning:** adding a task to Today without an estimate
+  asks "How long will … take?" (presets or minutes, with Skip). Today
+  shows each task's estimate, or "No estimate".
+- **Ranking** (`rankForPlanning`, for Phase 2's Tasks view and "fill for
+  me"): ready before Waiting, then Active, then deadline (soonest first,
+  none last), then priority, then estimate (short first, none last), then
+  the order given.
 
 ## 7. Sync design
 

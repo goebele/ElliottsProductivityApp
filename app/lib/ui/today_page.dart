@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../data/database.dart';
 import '../domain/logs.dart';
 import '../domain/markdown_format.dart';
+import '../domain/review.dart' show formatMinutes;
 import '../domain/search.dart';
 import '../domain/today.dart';
 import '../l10n/app_localizations.dart';
@@ -12,7 +13,9 @@ import '../providers.dart';
 import 'labels.dart';
 import 'logs_ui.dart';
 import 'peek.dart';
+import 'planning_ui.dart';
 import 'tags.dart';
+import 'time_ui.dart' show askEstimate;
 import 'tree_pane.dart';
 import 'tree_providers.dart';
 import 'values.dart';
@@ -398,6 +401,15 @@ class _TodayTaskTile extends ConsumerWidget {
       ),
     };
     final progress = undefined ? l10n.todayDefineIt : parts.join(' · ');
+    // Planning facts (§6.18): what it waits on, and its estimate.
+    final waitingOn = item.done
+        ? const <Node>[]
+        : ref.watch(waitingOnProvider(n.id)).value ?? const <Node>[];
+    final estimate = item.done
+        ? null
+        : n.estimateMinutes == null
+        ? l10n.estimateNone
+        : formatMinutes(n.estimateMinutes!);
     final ancestors = showPath
         ? ref.watch(ancestorsProvider(n.id)).value ?? const []
         : const [];
@@ -417,18 +429,30 @@ class _TodayTaskTile extends ConsumerWidget {
               ? theme.colorScheme.error
               : null,
         ),
-        title: Text(
-          l10n.titleOrUntitled(n.title),
-          style: item.done
-              ? TextStyle(
-                  decoration: TextDecoration.lineThrough,
-                  color: theme.colorScheme.onSurfaceVariant,
-                )
-              : null,
+        title: Row(
+          children: [
+            if (!item.done) PriorityMark(node: n),
+            Flexible(
+              child: Text(
+                l10n.titleOrUntitled(n.title),
+                style: item.done
+                    ? TextStyle(
+                        decoration: TextDecoration.lineThrough,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      )
+                    : null,
+              ),
+            ),
+          ],
         ),
         subtitle: Text(
           [
+            if (waitingOn.isNotEmpty)
+              l10n.waitingOn(
+                waitingOn.map((w) => l10n.titleOrUntitled(w.title)).join(', '),
+              ),
             if (progress.isNotEmpty) progress,
+            ?estimate,
             if (showPath) _why(context, item),
             if (ancestors.isNotEmpty)
               ancestors.map((a) => l10n.titleOrUntitled(a.title)).join(' › '),
@@ -681,9 +705,12 @@ class _PickOneDialogState extends ConsumerState<_PickOneDialog> {
           onPressed: pick == null
               ? null
               : () async {
-                  await (await ref.read(nodeRepositoryProvider.future)).today
-                      .add(pick.id);
-                  if (context.mounted) Navigator.pop(context);
+                  final repo = await ref.read(nodeRepositoryProvider.future);
+                  await repo.today.add(pick.id);
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  // Planned without an estimate: ask (§6.18).
+                  if (context.mounted) await askEstimate(context, repo, pick);
                 },
           child: Text(l10n.todayAdd),
         ),
@@ -702,6 +729,8 @@ class TodayMenuItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
+    // Outlives the menu, for asking the estimate afterwards.
+    final navigator = Navigator.of(context, rootNavigator: true);
     final on =
         ref
             .watch(todayProvider)
@@ -714,9 +743,16 @@ class TodayMenuItem extends ConsumerWidget {
       // The menu (and this item) is gone by the time this runs: use the
       // container, not this widget's ref.
       onPressed: () async {
-        final today = (await container.read(nodeRepositoryProvider.future))
-            .today;
-        on ? await today.remove(node.id) : await today.add(node.id);
+        final repo = await container.read(nodeRepositoryProvider.future);
+        if (on) {
+          await repo.today.remove(node.id);
+          return;
+        }
+        await repo.today.add(node.id);
+        // Planned without an estimate: ask (§6.18).
+        if (navigator.mounted) {
+          await askEstimate(navigator.context, repo, node);
+        }
       },
       child: Text(on ? l10n.todayRemoveItem : l10n.todayAddItem),
     );
